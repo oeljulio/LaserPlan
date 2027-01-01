@@ -43,7 +43,14 @@ data class BimDrawingView(
     /** Línea de corte; solo en las secciones. En los alzados manda [rotationDegrees]. */
     val section: BimSectionLine? = null,
     /** Cámara y recorte; solo en las vistas 3D, que no se colocan en láminas. */
-    val spatial: BimSpatialSetup? = null
+    val spatial: BimSpatialSetup? = null,
+    /** Altura de corte propia de esta vista; nula es la general del proyecto. */
+    val cutHeightMm: Double? = null,
+    /** Plantas enteras ocultas en esta vista. */
+    val hiddenLevels: Set<String> = emptySet(),
+    /** Ejes y niveles dibujados; solo en las vistas 3D. */
+    val axes3d: Boolean = false,
+    val levels3d: Boolean = false
 ) {
     init {
         require(scale > 0) { "La escala debe ser positiva." }
@@ -53,7 +60,7 @@ data class BimDrawingView(
 
     /** Todo lo que esta vista no dibuja de [document]. */
     fun hidden(document: BimDocument): Set<String> =
-        hiddenIds + BimVisibility(hiddenModel, hiddenTypes).hiddenIds(document)
+        hiddenIds + BimVisibility(hiddenModel, hiddenTypes, levels = hiddenLevels).hiddenIds(document)
 
     /** Si la cota o el texto [id] sale en esta vista; [owned] son los que son de alguna vista. */
     fun showsNote(id: String, owned: Set<String>): Boolean =
@@ -61,12 +68,13 @@ data class BimDrawingView(
 
     /** Vuelve a mostrar todo lo oculto. */
     fun showingAll(): BimDrawingView = copy(
-        hiddenIds = emptySet(), hiddenTypes = emptySet(), hiddenModel = emptySet(), hiddenCategories = emptySet()
+        hiddenIds = emptySet(), hiddenTypes = emptySet(), hiddenModel = emptySet(), hiddenCategories = emptySet(),
+        hiddenLevels = emptySet()
     )
 
     val hidesSomething: Boolean
         get() = hiddenIds.isNotEmpty() || hiddenTypes.isNotEmpty() || hiddenModel.isNotEmpty() ||
-            hiddenCategories.isNotEmpty()
+            hiddenCategories.isNotEmpty() || hiddenLevels.isNotEmpty()
 }
 
 /** Resultado de separar una vista compartida: las láminas y las cotas y textos que hay que copiar. */

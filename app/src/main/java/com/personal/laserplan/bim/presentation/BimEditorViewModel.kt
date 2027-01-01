@@ -292,7 +292,12 @@ data class BimEditorUiState(
     /** Zona climática de invierno (α, A-E) elegida para el proyecto. */
     val climateZone: String? = null,
     /** Altura del plano de corte de la planta, desde el suelo del nivel. */
-    val cutHeightMm: Double = BimCutPlane.DEFAULT_HEIGHT_MM,
+    /** Altura de corte de las plantas y vistas que no tienen una propia. */
+    val generalCutHeightMm: Double = BimCutPlane.DEFAULT_HEIGHT_MM,
+    /** Altura de corte propia de cada planta, por su identificador. */
+    val levelCuts: Map<String, Double> = emptyMap(),
+    /** Altura de corte de la vista abierta; nula sin vista abierta. */
+    val viewCutHeightMm: Double? = null,
     /** Papel, escala y trama de la vista de plano. */
     val planSettings: BimPlanSettings = BimPlanSettings(),
     /** Vistas de impresión guardadas y la elegida; -1 es la planta entera. */
@@ -384,6 +389,8 @@ data class BimEditorUiState(
     val openView: BimOpenView? = null,
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 ) {
+    /** Altura de corte de lo que se está viendo. */
+    val cutHeightMm: Double get() = viewCutHeightMm ?: levelCuts[activeLevelId.value] ?: generalCutHeightMm
     /** Tipo con el que se dibuja en este plano. */
     val drawingType: BimWallType? get() = wallTypeId?.let(document::wallType)
     /** Carpintería de los huecos nuevos de la clase activa; nulo si va sin ella. */
@@ -502,7 +509,11 @@ class BimEditorViewModel(
                 wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
                 wallTypeId = saved.wallTypeId?.let(::BimWallTypeId),
                 climateZone = saved.climateZone,
-                cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
+                generalCutHeightMm = saved.cutHeightMm ?: state.generalCutHeightMm,
+                levelCuts = saved.levelCuts.orEmpty().split(';').mapNotNull { entry ->
+                    val value = entry.substringAfter('=', "").toDoubleOrNull()
+                    if (value == null || !value.isFinite() || value <= 0.0) null else entry.substringBefore('=') to value
+                }.toMap(),
                 planSettings = decodePlan(saved.plan),
                 printViews = BimPrintView.decode(saved.printViews),
                 printViewIndex = saved.printView ?: -1,
@@ -1067,13 +1078,18 @@ class BimEditorViewModel(
         savePreferences()
     }
 
-    /** Cambia la altura del plano de corte; es un ajuste de la vista. */
+    /** Cambia el plano de corte de la vista abierta o, sin ella, de la planta activa. */
     fun setCutHeight(heightMm: Double) {
         if (!heightMm.isFinite() || heightMm <= 0.0) {
             state = state.copy(message = "La altura de corte debe ser mayor que cero.")
             return
         }
-        state = state.copy(cutHeightMm = heightMm)
+        if (state.openView != null) {
+            changeView { it.copy(cutHeightMm = heightMm) }
+            syncOpenView()
+            return
+        }
+        state = state.copy(levelCuts = state.levelCuts + (state.activeLevelId.value to heightMm))
         savePreferences()
     }
 
@@ -1133,7 +1149,7 @@ class BimEditorViewModel(
                     listOf(type.name, size.widthMm, size.heightMm, size.sillMm).joinToString(":")
                 },
                 state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id },
-                state.cutHeightMm,
+                state.generalCutHeightMm,
                 state.planSettings.run { "${paper.name}:$scale:$hatched:$tags:$schedule" },
                 state.chainWalls,
                 state.cornerSnapEnabled,
@@ -1148,7 +1164,8 @@ class BimEditorViewModel(
                 state.slabTypeId?.value,
                 encodeBuilding(state.building),
                 state.roofTypeId?.value,
-                twoFingerUndo = state.twoFingerUndo
+                twoFingerUndo = state.twoFingerUndo,
+                levelCuts = state.levelCuts.entries.joinToString(";") { it.key + "=" + it.value }
             ),
             state.document.id.value
         )

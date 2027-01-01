@@ -86,7 +86,7 @@ fun BimEditorViewModel.closeView() {
     setTool(BimEditorTool.SELECT)
     selectWall(null)
     state = state.copy(
-        openView = null, ownedDrafting = sheets.ownedIds,
+        openView = null, ownedDrafting = sheets.ownedIds, viewCutHeightMm = null,
         visibility = snapshot?.visibility ?: BimVisibility(), message = "Sin selección."
     )
     if (snapshot != null) {
@@ -121,7 +121,7 @@ internal fun BimEditorViewModel.syncOpenView() {
     }.map { it.id.value }.toSet()
     state = state.copy(
         openView = open.copy(viewId = view.id), ownedDrafting = unseen,
-        visibility = BimVisibility(view.hiddenModel, view.hiddenTypes, view.hiddenIds)
+        visibility = view.visibility(), viewCutHeightMm = view.cutHeightMm ?: state.generalCutHeightMm
     )
 }
 

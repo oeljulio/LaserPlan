@@ -89,18 +89,19 @@ internal fun BimEditorViewModel.contentOf(
     document: BimDocument, cutHeightMm: Double, view: BimDrawingView, owned: Set<String>
 ): BimViewContent {
     val scales = sheets.textScales
+    val cut = view.cutHeightMm ?: cutHeightMm
     val marks = if (view.kind == BimViewKind.ARCHITECTURE) {
         sheets.views.filter { it.kind == BimViewKind.SECTION }
     } else emptyList()
     // El nombre de una vista vertical no sale en su dibujo, pero el de una sección marca la planta.
-    val key = BimSheetKey(view.copy(id = "", name = ""), document.revision, cutHeightMm, owned, scales, marks)
+    val key = BimSheetKey(view.copy(id = "", name = ""), document.revision, cut, owned, scales, marks)
     return sheetContents[key] ?: runCatching {
         val projection = if (view.kind == BimViewKind.ROOF || view.kind == BimViewKind.SITE || view.kind.isTable ||
                 view.kind.isVertical) null else
             (BimPlanProjector.project(document, BimLevelId(view.levelId)) as? BimProjectionOutcome.Success)
                 ?.projection
         BimSheetComposer.content(
-            document, view, projection, cutHeightMm, owned = owned, textScales = scales, sections = marks
+            document, view, projection, cut, owned = owned, textScales = scales, sections = marks
         )
     }.getOrElse { BimViewContent(emptyList(), 60.0, 30.0, listOf("No se pudo dibujar «${view.name}»: ${it.message}")) }
         .also { content ->
@@ -113,7 +114,11 @@ internal fun BimEditorViewModel.contentOf(
 private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String, BimDrawingView>> {
     val levels = state.document.levels().sortedBy { it.elevationMm }
     fun fresh(name: String, kind: BimViewKind, levelId: String) =
-        BimDrawingView(BimSheetSet.newId(), name, kind, levelId)
+        // La vista nueva de una planta nace con la altura de corte de esa planta.
+        BimDrawingView(
+            BimSheetSet.newId(), name, kind, levelId,
+            cutHeightMm = state.levelCuts[levelId].takeIf { kind.opensOnPlan }
+        )
     // Las vistas ya creadas se vuelven a colocar (y se comparten) en vez de repetirse.
     // Las vistas 3D no se colocan en láminas.
     val saved = set.views.filter { it.kind != BimViewKind.SPATIAL }.map {
@@ -127,7 +132,8 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
             "Área «${area.name}»$suffix" to BimDrawingView(
                 BimSheetSet.newId(), area.name + suffix, BimViewKind.ARCHITECTURE, level.id.value,
                 area.settings.scale, area.zone, area.rotationDegrees, area.hiddenCategories, area.hiddenIds,
-                if (area.settings.hatched) BimViewDetail.HIGH else BimViewDetail.LOW, area.settings.tags
+                if (area.settings.hatched) BimViewDetail.HIGH else BimViewDetail.LOW, area.settings.tags,
+                cutHeightMm = state.levelCuts[level.id.value]
             )
         }
     }
@@ -188,7 +194,7 @@ internal fun BimSheetsScreen(
     val state = viewModel.state
     val set = viewModel.sheets
     val document = state.document
-    val cut = state.cutHeightMm
+    val cut = state.generalCutHeightMm
     val title = projectName.ifBlank { "Plano" }
     val sheet = set.sheet(sheetId) ?: set.sheets.firstOrNull()
     var selected by remember(sheet?.id) { mutableStateOf<Int?>(null) }

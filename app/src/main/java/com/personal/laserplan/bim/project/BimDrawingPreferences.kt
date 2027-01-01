@@ -49,7 +49,9 @@ data class BimDrawingSettings(
     val building: String? = null,
     val roofTypeId: String? = null,
     /** Toque con dos dedos para deshacer o cancelar. */
-    val twoFingerUndo: Boolean? = null
+    val twoFingerUndo: Boolean? = null,
+    /** Altura de corte propia de cada planta, como «planta=mm;…». */
+    val levelCuts: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -129,6 +131,7 @@ class BimDrawingPreferences(private val file: Path) {
             roofTypeId = projectId?.let { values.getProperty("roofType.$it") },
             twoFingerUndo = values.getProperty("twoFingerUndo")?.toBoolean(),
             slabTypeId = projectId?.let { values.getProperty("slabType.$it") },
+            levelCuts = projectId?.let { values.getProperty("cuts.$it") },
             slabThicknessMm = values.getProperty("slab")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 1.0 }
         )
     }
@@ -155,6 +158,7 @@ class BimDrawingPreferences(private val file: Path) {
             settings.openingSizes?.let { values.setProperty("openings.$projectId", it) }
             settings.openingStyles?.let { values.setProperty("styles.$projectId", it) }
             settings.cutHeightMm?.let { values.setProperty("cut.$projectId", it.toString()) }
+            settings.levelCuts?.let { values.setProperty("cuts.$projectId", it) }
             settings.plan?.let { values.setProperty("plan.$projectId", it) }
             settings.printViews?.let { values.setProperty("views.$projectId", it) }
             settings.printView?.let { values.setProperty("view.$projectId", it.toString()) }

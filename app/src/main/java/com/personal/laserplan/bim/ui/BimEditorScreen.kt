@@ -407,7 +407,10 @@ fun BimEditorScreen(
             var text by remember { mutableStateOf(state.cutHeightMm.toInt().toString()) }
             AlertDialog(
                 onDismissRequest = { cutDialog = false },
-                title = { Text("Plano de corte de la planta") },
+                title = {
+                    Text("Plano de corte · " + (viewModel.openDrawingView()?.name
+                        ?: state.document.level(state.activeLevelId)?.name.orEmpty()))
+                },
                 text = {
                     BimNumberField(
                         value = text, onValueChange = { text = it },

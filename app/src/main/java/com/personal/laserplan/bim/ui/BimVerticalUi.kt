@@ -81,7 +81,7 @@ internal fun BimVerticalViewDialog(viewModel: BimEditorViewModel, viewId: String
     var content by remember { mutableStateOf<BimViewContent?>(null) }
     LaunchedEffect(view, state.document.revision) {
         content = withContext(Dispatchers.Default) {
-            viewModel.contentOf(state.document, state.cutHeightMm, view, set.ownedIds)
+            viewModel.contentOf(state.document, state.generalCutHeightMm, view, set.ownedIds)
         }
     }
     var zoom by remember { mutableStateOf(1f) }
@@ -163,7 +163,7 @@ internal fun BimSectionLineDialog(
     LaunchedEffect(state.document.revision, levelId) {
         plan = withContext(Dispatchers.Default) {
             val view = BimDrawingView("section-line", "Planta", BimViewKind.ARCHITECTURE, levelId.value, levelNotes = false)
-            viewModel.contentOf(state.document, state.cutHeightMm, view, viewModel.sheets.ownedIds)
+            viewModel.contentOf(state.document, state.generalCutHeightMm, view, viewModel.sheets.ownedIds)
         }
     }
     var from by remember { mutableStateOf(initial?.from) }

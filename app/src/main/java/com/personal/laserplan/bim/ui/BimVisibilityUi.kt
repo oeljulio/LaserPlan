@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimHiddenList
+import com.personal.laserplan.bim.presentation.showHidden
+import com.personal.laserplan.bim.presentation.toggle3dAxes
+import com.personal.laserplan.bim.presentation.toggle3dLevelLines
+import com.personal.laserplan.bim.presentation.toggleLevelVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,15 +71,37 @@ internal fun BimVisibilityDialog(state: BimEditorUiState, viewModel: BimEditorVi
         title = { Text("Visibilidad") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                val hidden = remember(state.document, state.visibility) {
+                    BimHiddenList.of(state.document, state.visibility)
+                }
+                // Lo ocultado a mano va arriba: es lo que se suele querer recuperar.
+                if (hidden.isNotEmpty()) {
+                    Section("Ocultos")
+                    hidden.forEach { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(entry.label, Modifier.weight(1f))
+                            TextButton(
+                                onClick = { viewModel.showHidden(entry) }, modifier = Modifier.testTag("show-hidden")
+                            ) { Text("Mostrar") }
+                        }
+                    }
+                }
+                Section("Plantas")
+                state.document.levels().sortedByDescending { it.elevationMm }.forEach { level ->
+                    Check(level.name, level.id.value !in state.visibility.levels, "level-" + level.name) {
+                        viewModel.toggleLevelVisibility(level.id)
+                    }
+                }
+                Section("Referencias en 3D")
+                Check("Ejes", state.visibility.axes3d, "axes-3d") { viewModel.toggle3dAxes() }
+                Check("Niveles", state.visibility.levelLines3d, "levels-3d") { viewModel.toggle3dLevelLines() }
+                Section("Elementos")
                 BimVisibilityCategory.values().forEach { category ->
-                    val visible = category !in state.visibility.categories
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .toggleable(value = visible, onValueChange = { viewModel.toggleCategory(category) }),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = visible, onCheckedChange = null)
-                        Text(category.label, Modifier.padding(start = 12.dp))
+                    Check(category.label, category !in state.visibility.categories, "category-" + category.name) {
+                        viewModel.toggleCategory(category)
                     }
                 }
                 Text(
@@ -88,6 +115,23 @@ internal fun BimVisibilityDialog(state: BimEditorUiState, viewModel: BimEditorVi
             TextButton(onClick = viewModel::showAll, enabled = !state.visibility.isEmpty) { Text("Mostrar todo") }
         }
     )
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun Check(label: String, checked: Boolean, tag: String, onChange: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)
+            .toggleable(value = checked, onValueChange = { onChange() }),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label, Modifier.padding(start = 12.dp))
+    }
 }
 
 /**

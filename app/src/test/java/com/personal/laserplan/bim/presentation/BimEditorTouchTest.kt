@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimHiddenList
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimPickHit
@@ -103,6 +104,38 @@ class BimEditorTouchTest {
 
         editor.aimOpeningAt(BimPickHit(wall.id.value, false, 1.0, face))
         assertEquals(wall.id, editor.state.openingPreview?.hostWallId)
+    }
+
+    @Test
+    fun eachPlanKeepsItsOwnCutAndHiddenThingsComeBackOneByOne() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 0.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 0.0))
+        // Un segundo muro aparte: encadenado con el primero contaría como el mismo.
+        editor.setTool(BimEditorTool.SELECT)
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 3000.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 3000.0))
+        editor.setTool(BimEditorTool.SELECT)
+        val general = editor.state.cutHeightMm
+        editor.setCutHeight(1500.0)
+        assertEquals(1500.0, editor.state.cutHeightMm, 0.0)
+        assertEquals(general, editor.state.generalCutHeightMm, 0.0)
+
+        val walls = editor.state.document.walls().map { it.id }
+        walls.forEach { id ->
+            editor.selectWall(id)
+            editor.hideSelection(alike = false)
+        }
+        val hidden = BimHiddenList.of(editor.state.document, editor.state.visibility)
+        assertEquals(2, hidden.size)
+        editor.showHidden(hidden.first())
+        assertEquals(1, editor.state.visibility.elements.size)
+
+        editor.showAll()
+        editor.toggleLevelVisibility(editor.state.activeLevelId)
+        assertEquals(walls.map { it.value }.toSet(), editor.state.hiddenIds)
     }
 
     @Test

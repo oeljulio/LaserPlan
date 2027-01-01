@@ -128,7 +128,7 @@ internal fun BimCropDialog(
                     }
                 }
                 if (box != null) {
-                    CropSwitch("Mover las caras", state.cropHandles, "crop-handles") { viewModel.showCropHandles(it) }
+                    CropSwitch("Mostrar la caja", state.cropHandles, "crop-handles") { viewModel.showCropHandles(it) }
                     TextButton(
                         onClick = { viewModel.setCropBox(null); onClose() }, modifier = Modifier.testTag("crop-off")
                     ) { Text("Quitar recorte") }

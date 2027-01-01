@@ -64,7 +64,9 @@ fun BimEditorViewModel.updateSpatialView(camera: BimOrbitCamera) {
 private fun BimEditorViewModel.spatialView(id: String, name: String, camera: BimOrbitCamera) = BimDrawingView(
     id, name, BimViewKind.SPATIAL, state.activeLevelId.value,
     hiddenIds = state.visibility.elements, hiddenTypes = state.visibility.types,
-    hiddenModel = state.visibility.categories, spatial = BimSpatialSetup(camera, state.crop3d)
+    hiddenModel = state.visibility.categories, spatial = BimSpatialSetup(camera, state.crop3d),
+    hiddenLevels = state.visibility.levels, axes3d = state.visibility.axes3d,
+    levels3d = state.visibility.levelLines3d
 )
 
 /** Abre una vista 3D guardada: su recorte y sus ocultos; la cámara la coloca la pantalla. */
@@ -78,7 +80,7 @@ fun BimEditorViewModel.openSpatialView(viewId: String) {
     setTool(BimEditorTool.SELECT)
     selectWall(null)
     state = state.copy(
-        visibility = BimVisibility(view.hiddenModel, view.hiddenTypes, view.hiddenIds),
+        visibility = view.visibility(),
         crop3d = setup.crop, cropHandles = false,
         open3d = BimOpen3D(view.id, (previous?.request ?: 0L) + 1L, before, cropBefore),
         message = view.name

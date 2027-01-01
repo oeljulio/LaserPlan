@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.geometry.bim.BimHiddenEntry
+import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimVisibility
 import com.personal.laserplan.geometry.bim.BimVisibilityCategory
@@ -49,7 +52,47 @@ fun BimEditorViewModel.hideSelection(alike: Boolean) {
         changeView { it.copy(hiddenModel = next.categories, hiddenTypes = next.types, hiddenIds = next.elements) }
         return
     }
-    state = state.copy(visibility = next, message = "Oculto. Recupéralo en «Mostrar todo».")
+    state = state.copy(visibility = next, message = "Oculto. Recupéralo en «Visibilidad».")
+}
+
+/** Lo que enseña una vista guardada. */
+internal fun BimDrawingView.visibility() =
+    BimVisibility(hiddenModel, hiddenTypes, hiddenIds, hiddenLevels, axes3d, levels3d)
+
+/** Aplica un cambio de visibilidad a lo que se ve: la vista abierta o el modelo. */
+private fun BimEditorViewModel.applyVisibility(next: BimVisibility) {
+    selectWall(null)
+    if (state.openView != null) {
+        changeView {
+            it.copy(
+                hiddenModel = next.categories, hiddenTypes = next.types, hiddenIds = next.elements,
+                hiddenLevels = next.levels, axes3d = next.axes3d, levels3d = next.levelLines3d
+            )
+        }
+        return
+    }
+    state = state.copy(visibility = next)
+}
+
+/** Muestra u oculta una planta entera. */
+fun BimEditorViewModel.toggleLevelVisibility(id: BimLevelId) {
+    val shown = state.visibility
+    applyVisibility(
+        shown.copy(levels = if (id.value in shown.levels) shown.levels - id.value else shown.levels + id.value)
+    )
+}
+
+/** Dibuja o quita los ejes de la vista 3D. */
+fun BimEditorViewModel.toggle3dAxes() = applyVisibility(state.visibility.copy(axes3d = !state.visibility.axes3d))
+
+/** Dibuja o quita los niveles de la vista 3D. */
+fun BimEditorViewModel.toggle3dLevelLines() =
+    applyVisibility(state.visibility.copy(levelLines3d = !state.visibility.levelLines3d))
+
+/** Recupera solo lo de una fila de la lista de ocultos. */
+fun BimEditorViewModel.showHidden(entry: BimHiddenEntry) {
+    val shown = state.visibility
+    applyVisibility(shown.copy(types = shown.types - entry.types, elements = shown.elements - entry.elements))
 }
 
 /** Muestra u oculta una categoría entera en todas las plantas. */
@@ -70,5 +113,9 @@ fun BimEditorViewModel.showAll() {
         changeView { it.showingAll() }
         return
     }
-    state = state.copy(visibility = BimVisibility(), message = "Todo visible.")
+    val shown = state.visibility
+    state = state.copy(
+        visibility = BimVisibility(axes3d = shown.axes3d, levelLines3d = shown.levelLines3d),
+        message = "Todo visible."
+    )
 }

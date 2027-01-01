@@ -16,9 +16,16 @@ data class BimVisibility(
     val categories: Set<BimVisibilityCategory> = emptySet(),
     /** Claves de [typeKey]: todos los elementos iguales, en todas las plantas. */
     val types: Set<String> = emptySet(),
-    val elements: Set<String> = emptySet()
+    val elements: Set<String> = emptySet(),
+    /** Plantas enteras ocultas, por su identificador. */
+    val levels: Set<String> = emptySet(),
+    /** Ejes dibujados en la vista 3D; no oculta nada. */
+    val axes3d: Boolean = false,
+    /** Contornos de nivel dibujados en la vista 3D. */
+    val levelLines3d: Boolean = false
 ) {
-    val isEmpty: Boolean get() = categories.isEmpty() && types.isEmpty() && elements.isEmpty()
+    val isEmpty: Boolean
+        get() = categories.isEmpty() && types.isEmpty() && elements.isEmpty() && levels.isEmpty()
 
     /**
      * Identificadores de [document] que no se deben mostrar. Los huecos siguen a su muro:
@@ -27,16 +34,18 @@ data class BimVisibility(
     fun hiddenIds(document: BimDocument): Set<String> {
         if (isEmpty) return emptySet()
         val hidden = HashSet(elements)
-        fun consider(id: String, category: BimVisibilityCategory) {
-            if (category in categories || typeKey(document, id)?.let { it in types } == true) hidden += id
+        fun consider(id: String, category: BimVisibilityCategory, level: BimLevelId? = null) {
+            if (category in categories || level?.value in levels ||
+                typeKey(document, id)?.let { it in types } == true
+            ) hidden += id
         }
         if (BimVisibilityCategory.TERRAIN in categories && (document.site.terrain.isNotEmpty() || document.site.parcel.isNotEmpty())) hidden += TERRAIN_ID
-        document.walls().forEach { consider(it.id.value, BimVisibilityCategory.WALLS) }
+        document.walls().forEach { consider(it.id.value, BimVisibilityCategory.WALLS, it.levelId) }
         document.openings().forEach {
             consider(it.id.value, BimVisibilityCategory.OPENINGS)
             if (it.hostWallId.value in hidden) hidden += it.id.value
         }
-        document.slabs().forEach { consider(it.id.value, BimVisibilityCategory.SLABS) }
+        document.slabs().forEach { consider(it.id.value, BimVisibilityCategory.SLABS, it.levelId) }
         document.elements().forEach { element ->
             val category = when (element) {
                 is BimColumn -> BimVisibilityCategory.COLUMNS
@@ -49,13 +58,13 @@ data class BimVisibility(
                 is BimRailing, is BimGate -> BimVisibilityCategory.METALWORK
                 is BimCeiling, is BimTiling -> BimVisibilityCategory.FINISHES
             }
-            consider(element.id.value, category)
+            consider(element.id.value, category, element.levelId)
         }
         document.levels().forEach { level ->
             BimFoundationGeometry.solids(document, level).forEachIndexed { index, part ->
                 consider(
                     BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString()),
-                    BimVisibilityCategory.FOUNDATIONS
+                    BimVisibilityCategory.FOUNDATIONS, level.id
                 )
             }
         }
