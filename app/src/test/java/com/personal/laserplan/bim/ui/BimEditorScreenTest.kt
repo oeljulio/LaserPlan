@@ -931,4 +931,24 @@ class BimEditorScreenTest {
             assertEquals(viewModel.state.document.walls().single().id, viewModel.state.selectedWallId)
         }
     }
+
+    @Test
+    fun theObjectEditorAddsAPartAndSavesItsOwnObject() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.OBJECT)
+        }
+        composeRule.onNodeWithTag("object-category-FURNITURE").performClick()
+        composeRule.onNodeWithTag("object-cat:silla").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-edit").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-preview").assertIsDisplayed()
+        composeRule.onNodeWithTag("object-add-cylinder").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-save").performClick()
+        composeRule.runOnIdle {
+            val own = viewModel.state.document.objectDefinitions().single()
+            assertEquals(7, own.parts.size)
+            assertEquals(own.id, viewModel.state.objectId)
+        }
+    }
 }
