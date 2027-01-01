@@ -25,28 +25,37 @@ import com.personal.laserplan.geometry.bim.BimStoreys
 /** Plantas para el menú de la barra superior: la lista de todas y subir o bajar una. */
 @Composable
 internal fun BimLevelMenu(
-    state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit, onViews: () -> Unit
+    state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit, onViews: () -> Unit,
+    cut: BimPlanCut, onCut: (BimPlanCut) -> Unit
 ) {
     val levels = state.document.levels().sortedBy { it.elevationMm }
     val index = levels.indexOfFirst { it.id == state.activeLevelId }
+    DropdownMenuItem(
+        text = { Text((if (cut == BimPlanCut.ROOFS) "● " else "○ ") + BimPlanCut.ROOFS.title) },
+        onClick = { close(); onCut(BimPlanCut.ROOFS) }
+    )
     levels.asReversed().forEach { level ->
         DropdownMenuItem(
             text = {
                 Text(
-                    (if (level.id == state.activeLevelId) "● " else "○ ") +
+                    (if (level.id == state.activeLevelId && cut == BimPlanCut.LEVEL) "● " else "○ ") +
                         level.name + " · cota " + level.elevationMm.toInt()
                 )
             },
-            onClick = { close(); viewModel.goToLevel(level.id) }
+            onClick = { close(); onCut(BimPlanCut.LEVEL); viewModel.goToLevel(level.id) }
         )
     }
+    DropdownMenuItem(
+        text = { Text((if (cut == BimPlanCut.FOUNDATION) "● " else "○ ") + BimPlanCut.FOUNDATION.title) },
+        onClick = { close(); onCut(BimPlanCut.FOUNDATION) }
+    )
     if (index < levels.lastIndex && index >= 0) DropdownMenuItem(
         text = { Text("▲ Subir una planta") }, modifier = Modifier.testTag("level-up"),
-        onClick = { close(); viewModel.goToLevel(levels[index + 1].id) }
+        onClick = { close(); onCut(BimPlanCut.LEVEL); viewModel.goToLevel(levels[index + 1].id) }
     )
     if (index > 0) DropdownMenuItem(
         text = { Text("▼ Bajar una planta") }, modifier = Modifier.testTag("level-down"),
-        onClick = { close(); viewModel.goToLevel(levels[index - 1].id) }
+        onClick = { close(); onCut(BimPlanCut.LEVEL); viewModel.goToLevel(levels[index - 1].id) }
     )
     DropdownMenuItem(text = { Text("Vistas y planos…") }, onClick = onViews)
 }

@@ -61,7 +61,8 @@ private fun screenOf(state: BimEditorUiState, view: BimDrawingView, cutHeightMm:
         return BimViewScreen(
             view,
             BimProjectedDrawing.onPaper(
-                BimRoofView.notes(document, view.scale.toDouble(), hidden), view.scale.toDouble()
+                BimRoofView.notes(document, view.scale.toDouble(), hidden, view.isRoofSymbols),
+                view.scale.toDouble()
             ),
             BimRoofView.plan(document, hidden)
         )

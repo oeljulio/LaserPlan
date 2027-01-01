@@ -564,6 +564,24 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun theSamePlanChangesItsCutAndItsDetailWithoutOpeningViews() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.onNodeWithTag("plan-cut").performClick()
+        composeRule.onNodeWithText("Cimentación (bajo el suelo)").performClick()
+        composeRule.onNodeWithText("Cimentación ▾").assertIsDisplayed()
+        composeRule.onNodeWithTag("plan-detail").performClick()
+        composeRule.onNodeWithText("Bajo").performClick()
+        composeRule.onNodeWithText("Detalle: Bajo ▾").assertIsDisplayed()
+        composeRule.onNodeWithTag("plan-cut").performClick()
+        composeRule.onNodeWithText("Cubiertas (desde arriba)").performClick()
+        composeRule.onNodeWithText("Cubiertas ▾").assertIsDisplayed()
+        composeRule.runOnIdle {
+            assertEquals(null, editor().state.openView)
+            assertEquals(0, editor().sheets.views.size)
+        }
+    }
+
+    @Test
     fun aTextIsWrittenOnThePlanAndTheTitleBlockIsFilled() {
         composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Texto").performClick()

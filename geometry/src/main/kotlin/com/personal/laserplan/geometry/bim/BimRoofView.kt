@@ -20,10 +20,14 @@ object BimRoofView {
     fun floorMm(document: BimDocument): Double = document.levels().minOf { it.elevationMm }
 
     /** Anotaciones en mm de modelo; [unit] es lo que mide en el modelo un milímetro de papel. */
-    fun notes(document: BimDocument, unit: Double, hidden: Set<String> = emptySet()): List<BimSheetItem> {
+    fun notes(
+        document: BimDocument, unit: Double, hidden: Set<String> = emptySet(),
+        /** Añade los contornos, para cuando no hay proyección debajo. */
+        outlines: Boolean = false
+    ): List<BimSheetItem> {
         val roofs = document.elements().filterIsInstance<BimRoof>().filter { it.id.value !in hidden }
             .sortedBy { it.id.value }
-        val plan = BimRoofPlan.of(document, roofs, null, unit, outlines = false)
+        val plan = BimRoofPlan.of(document, roofs, null, unit, outlines)
         return plan.lines.map {
             BimSheetPath(
                 listOf(it.points), it.closed, if (it.filled) -0x666667 else null, if (it.heavy) 0.25 else 0.13
