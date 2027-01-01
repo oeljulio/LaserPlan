@@ -183,10 +183,14 @@ internal object Bim3WallJoins {
         val result = LinkedHashMap(polygons)
         if (principal.size >= 3) join(principal, result)
         else if (principal.size == 2) corner(principal.sortedBy { it.wall.wallId.value }, result)
-        for (other in incident.filter { it !in principal }) butt(other, principal, result)
-        if (incident.all { keeps(it, principal, polygons, result) }) {
-            incident.forEach { polygons[it.wall.wallId] = result.getValue(it.wall.wallId) }
+        if (!principal.all { keeps(it, principal, polygons, result) }) return
+        for (other in incident.filter { it !in principal }) {
+            val previous = result.getValue(other.wall.wallId)
+            butt(other, principal, result)
+            // Si un principal no lo tapa del todo, conserva su testero: antes solape que hueco.
+            if (!keeps(other, principal, polygons, result)) result[other.wall.wallId] = previous
         }
+        incident.forEach { polygons[it.wall.wallId] = result.getValue(it.wall.wallId) }
     }
 
     /** Verdadero si lo que ocupaba [arm] sigue ocupado por él o por un muro principal. */
