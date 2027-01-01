@@ -1453,6 +1453,9 @@ object BimDocumentValidator {
                         !right.isFinite() || !top.isFinite()
                     ) error("DRAFTING_RECTANGLE_INVALID", "El rectángulo gráfico requiere dimensiones finitas de al menos 1 mm.", item.id.value)
                 }
+                is BimTag -> if (!item.dxMm.isFinite() || !item.dyMm.isFinite() || item.targetId.isBlank()) {
+                    error("TAG_INVALID", "La etiqueta necesita elemento y posición.", item.id.value)
+                }
                 is BimDraftingText -> if (item.text.isBlank() || !item.heightMm.isFinite() || item.heightMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
                     error("DRAFTING_TEXT_INVALID", "El texto gráfico y su altura deben ser válidos.", item.id.value)
                 }
@@ -1486,6 +1489,8 @@ object BimDocumentValidator {
                         else listOf(item.origin)
                     }
                     is BimDraftingText -> listOf(item.anchor)
+                    // Su sitio se deduce del elemento etiquetado.
+                    is BimTag -> emptyList<BimPoint2>()
                     is BimDimensionLine -> listOf(item.from.point, item.to.point)
                 }
             } +

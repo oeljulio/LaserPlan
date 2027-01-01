@@ -162,6 +162,9 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                     }
                 }
             }
+            BimEditorTool.TAG -> note = if (state.tagPending != null) "Suelta para fijar la etiqueta"
+                else if (tagTargetAt(point, toleranceMm) != null) "Etiquetar esto"
+                else "Apunta a una puerta, ventana, pilar o recinto"
             else -> Unit
         }
     } catch (error: Exception) {

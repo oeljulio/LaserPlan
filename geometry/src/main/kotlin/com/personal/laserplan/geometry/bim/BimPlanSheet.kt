@@ -219,12 +219,12 @@ object BimPlanSheetBuilder {
         drawDrafting(
             drawing, document, projection, settings.scale, settings.textScales, warnings,
             if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
-                .filterIsInstance<BimDraftingText>().map { it.id.value },
+                .filter { it is BimDraftingText || it is BimTag }.map { it.id.value },
             shows(BimPrintCategory.DIMENSIONS)
         )
         val rows = BimCarpentrySchedule.rows(document, level)
         if (shows(BimPrintCategory.OPENINGS) && settings.tags) {
-            drawTags(drawing, document, rows, hidden, settings.scale)
+            drawTags(drawing, document, rows, hidden + tagged(projection, BimTagTarget.OPENING), settings.scale)
         }
         if (shows(BimPrintCategory.ROOMS)) drawRooms(drawing, document, projection, warnings, hidden)
         if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
@@ -756,6 +756,7 @@ object BimPlanSheetBuilder {
                         )
                     )
                 is BimDraftingPoint, is BimRoomSeparator, is BimGridLine -> Unit
+                is BimTag -> if (item.targetId !in hidden) drawTag(drawing, document, projection, item, scale.toDouble())
                 is BimDimensionLine -> drawDimension(drawing, document, item, scale.toDouble(), warnings)
             }
             if (item.id.value in drawing.free) drawing.loose.addAll(first until drawing.items.size)
@@ -795,11 +796,65 @@ object BimPlanSheetBuilder {
         )
     }
 
+    /** Elementos de la planta que ya llevan etiqueta de la clase [target]. */
+    private fun tagged(projection: BimPlanProjection, target: BimTagTarget): Set<String> =
+        projection.drafting.filterIsInstance<BimTag>()
+            .filter { it.target == target && it.levelId == projection.levelId }.map { it.targetId }.toSet()
+
+    /** Una etiqueta con su recuadro y, si la lleva, la línea hasta el elemento. */
+    private fun drawTag(
+        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, tag: BimTag, scale: Double
+    ) {
+        val anchor = BimTags.anchor(document, tag.target, tag.targetId) ?: return
+        val at = BimTags.position(document, tag) ?: return
+        val faces = if (tag.target != BimTagTarget.ROOM) emptyList() else BimRoomGeometry.faces(
+            projection.wallRegions, projection.drafting.filterIsInstance<BimRoomSeparator>()
+        )
+        val lines = BimTags.lines(document, tag, faces)
+        if (tag.leader && anchor.distanceTo(at) > TAG_RADIUS_MM * scale) {
+            val cut = 1.0 - TAG_RADIUS_MM * scale / anchor.distanceTo(at)
+            drawing.line(
+                anchor,
+                BimPoint2(anchor.xMm + (at.xMm - anchor.xMm) * cut, anchor.yMm + (at.yMm - anchor.yMm) * cut),
+                PEN_FINE
+            )
+            drawing.add(BimSheetArc(anchor, 0.5 * scale, 0.0, 360.0, PEN_FINE))
+        }
+        val r = TAG_RADIUS_MM * scale
+        val wide = maxOf(r, (lines.first().length + 1) * 0.9 * scale)
+        when (BimTags.shape(document, tag)) {
+            BimTagShape.CIRCLE -> drawing.add(BimSheetArc(at, wide, 0.0, 360.0, PEN_FINE))
+            BimTagShape.HEXAGON -> drawing.path(
+                listOf(listOf(
+                    BimPoint2(at.xMm - wide, at.yMm + r), BimPoint2(at.xMm + wide, at.yMm + r),
+                    BimPoint2(at.xMm + wide + r / 2, at.yMm), BimPoint2(at.xMm + wide, at.yMm - r),
+                    BimPoint2(at.xMm - wide, at.yMm - r), BimPoint2(at.xMm - wide - r / 2, at.yMm)
+                )),
+                true, pen = PEN_FINE
+            )
+            BimTagShape.BOX -> drawing.path(
+                listOf(listOf(
+                    BimPoint2(at.xMm - wide, at.yMm - r), BimPoint2(at.xMm + wide, at.yMm - r),
+                    BimPoint2(at.xMm + wide, at.yMm + r), BimPoint2(at.xMm - wide, at.yMm + r)
+                )),
+                true, pen = PEN_FINE
+            )
+            BimTagShape.NONE -> Unit
+        }
+        if (tag.target == BimTagTarget.ROOM) {
+            drawing.add(BimSheetText(at, lines.first(), 3.5, true))
+            lines.getOrNull(1)?.let { drawing.add(BimSheetText(at, "\n$it", 2.8, true)) }
+        } else drawing.add(BimSheetText(at, lines.first(), 2.5, true, dropMm = 0.9))
+    }
+
     private fun drawRooms(
         drawing: Drawing, document: BimDocument, projection: BimPlanProjection, warnings: MutableList<String>,
         hidden: Set<String>
     ) {
-        val rooms = document.spaces().filter { it.levelId == projection.levelId && it.location != null && it.id.value !in hidden }
+        val moved = tagged(projection, BimTagTarget.ROOM)
+        val rooms = document.spaces().filter {
+            it.levelId == projection.levelId && it.location != null && it.id.value !in hidden && it.id.value !in moved
+        }
         if (rooms.isEmpty()) return
         val faces = BimRoomGeometry.faces(
             projection.wallRegions, projection.drafting.filterIsInstance<BimRoomSeparator>()

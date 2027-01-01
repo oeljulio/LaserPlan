@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimTag
 import java.util.concurrent.ConcurrentHashMap
 import com.personal.laserplan.geometry.bim.BimViewRange
 import com.personal.laserplan.geometry.bim.BimViewContent
@@ -143,7 +144,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT, CEILING, TILING, CHANNEL }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, TAG, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT, CEILING, TILING, CHANNEL }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -331,6 +332,9 @@ data class BimEditorUiState(
     /** Cotas de un elemento a falta de colocar su línea, y cómo quedarían donde está el dedo. */
     val cotaElement: List<BimDimensionLine> = emptyList(),
     val previewCotas: List<BimDimensionLine> = emptyList(),
+    /** Etiqueta que se está colocando o cambiando, y si las nuevas llevan línea. */
+    val tagPending: BimTag? = null,
+    val tagLeader: Boolean = false,
     /** Ajustes de la herramienta Cota. */
     val cotaReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     val cotaCenters: Boolean = false,
@@ -571,6 +575,7 @@ class BimEditorViewModel(
             cotaByPoints = false,
             cotaElement = emptyList(),
             previewCotas = emptyList(),
+            tagPending = null,
             selectedDimensionId = null,
             movingDimension = false,
             selectedTextId = null,
@@ -617,6 +622,7 @@ class BimEditorViewModel(
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
                 BimEditorTool.DIMENSION -> "Toca un muro, un hueco o un pilar."
+                BimEditorTool.TAG -> "Toca una puerta, ventana, pilar o recinto."
                 BimEditorTool.SELECT -> "Toca un muro, un hueco o un recinto para seleccionarlo."
             }
         )
@@ -665,6 +671,10 @@ class BimEditorViewModel(
                 return
             }
             if (state.selectedTextId != null) state = state.copy(selectedTextId = null)
+        }
+        if (state.activeTool == BimEditorTool.TAG) {
+            placeTag(point, hitToleranceMm)
+            return
         }
         if (state.activeTool == BimEditorTool.DIMENSION) {
             placeDimension(point, hitToleranceMm)
