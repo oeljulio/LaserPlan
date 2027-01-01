@@ -287,6 +287,40 @@ class BimBenchyTest {
         run(BimCommand.PutElement(BimTiling(BimBuildingId("alicatado"), "Alicatado", pb, p(1500, 1700))))
     }
 
+    private fun outline(level: BimLevelId, id: String) =
+        BimLevelGeometry.of(document, level).profiles.single { it.wallId == BimWallId(id) }.ring
+
+    private fun overlap(a: List<BimPoint2>, b: List<BimPoint2>) =
+        BimRoomGeometry.common(a, b).sumOf { kotlin.math.abs(BimRoomGeometry.signedArea(it)) }
+
+    @Test
+    fun aPartitionDiesAgainstTheMitredFacadesAtTheChamfer() {
+        build()
+        val ground = document.levels().first().id
+        val north = outline(ground, "norte1")
+        val chamfer = outline(ground, "chaflan")
+        val partition = outline(ground, "t2")
+        assertEquals(0.0, overlap(north, chamfer), 100.0)
+        assertEquals(0.0, overlap(partition, north), 100.0)
+        assertEquals(0.0, overlap(partition, chamfer), 100.0)
+        // Nada del tabique asoma por fuera de las fachadas.
+        assertTrue(partition.all { it.yMm <= 7000.0 - 124.0 })
+    }
+
+    @Test
+    fun theTallWallsCloseTheirCornerAndTheLowParapetStopsAtTheirFace() {
+        build()
+        val upper = BimLevelId("planta-1")
+        val south = outline(upper, "a-sur1")
+        val west = outline(upper, "a-oeste2")
+        val parapet = outline(upper, "peto-sur")
+        // La esquina exterior completa: antes faltaba el cuadrante junto al peto.
+        val corner = rect(2880, -120, 2990, -10)
+        assertEquals(110.0 * 110.0, overlap(corner, south) + overlap(corner, west), 100.0)
+        assertEquals(2875.0, parapet.maxOf { it.xMm }, 1.0)
+        assertEquals(0.0, overlap(south, west), 100.0)
+    }
+
     @Test
     fun theBenchyIsBuiltDrawnAndSaved() {
         build()
