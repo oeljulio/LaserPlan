@@ -167,9 +167,8 @@ internal fun BimRoomProperties(
             value = name, onValueChange = { name = it }, label = { Text("Nombre") },
             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("room-name")
         )
-        OutlinedTextField(
+        BimNumberField(
             value = height, onValueChange = { height = it }, label = { Text("Altura libre (mm)") },
-            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth().testTag("room-height")
         )
         val area = row?.areaMm2

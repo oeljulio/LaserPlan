@@ -337,8 +337,8 @@ internal fun BimOutlineBar(state: BimEditorUiState, viewModel: BimEditorViewMode
         text = {
             Column {
                 Text("Hacia fuera en mm. Con signo menos, hacia dentro.")
-                OutlinedTextField(
-                    text, { text = it }, label = { Text("Distancia mm") }, singleLine = true,
+                BimNumberField(
+                    text, { text = it }, label = { Text("Distancia mm") },
                     modifier = Modifier.testTag("outline-distance")
                 )
             }

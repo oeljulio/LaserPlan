@@ -116,9 +116,8 @@ internal fun BimStructureDialog(state: BimEditorUiState, viewModel: BimEditorVie
         }
     }
     @Composable
-    fun input(value: String, label: String, onChange: (String) -> Unit) = OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    fun input(value: String, label: String, onChange: (String) -> Unit) = BimNumberField(
+        value = value, onValueChange = onChange, label = { Text(label) }, steps = bimMillimetreSteps(label)
     )
     AlertDialog(
         onDismissRequest = onClose,

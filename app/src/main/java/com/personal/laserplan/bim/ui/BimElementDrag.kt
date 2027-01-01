@@ -57,7 +57,9 @@ private fun Density.turnHandle(state: BimEditorUiState, width: Double, height: D
 internal fun Modifier.bimDrag(
     viewModel: BimEditorViewModel,
     state: State<BimEditorUiState>,
-    tolerancePx: Double
+    tolerancePx: Double,
+    /** Dónde está el dedo mientras arrastra, para la lupa; nulo al acabar. */
+    onFinger: (Offset?) -> Unit = {}
 ): Modifier = pointerInput(viewModel) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -89,7 +91,10 @@ internal fun Modifier.bimDrag(
                     if (!dragging && moved.getDistance() > viewConfiguration.touchSlop) dragging = true
                     if (dragging) {
                         change.consume()
-                        if (change.pressed) viewModel.dragWallHandle(wallHandle, moved.x / scale, -moved.y / scale)
+                        if (change.pressed) {
+                            onFinger(change.position)
+                            viewModel.dragWallHandle(wallHandle, moved.x / scale, -moved.y / scale)
+                        }
                     }
                     if (!change.pressed) {
                         if (dragging) viewModel.dropWallHandle()
@@ -97,6 +102,7 @@ internal fun Modifier.bimDrag(
                     }
                 }
             } finally {
+                onFinger(null)
                 viewModel.cancelWallHandle()
             }
             return@awaitEachGesture
@@ -125,6 +131,7 @@ internal fun Modifier.bimDrag(
                 if (dragging) {
                     change.consume()
                     if (change.pressed) {
+                        onFinger(change.position)
                         if (handle != null) {
                             val centre = handle.first
                             viewModel.turnTo(
@@ -143,6 +150,7 @@ internal fun Modifier.bimDrag(
                 }
             }
         } finally {
+            onFinger(null)
             // Sin soltar no se guarda nada; tras soltar no queda nada que cancelar.
             viewModel.cancelDrag()
         }

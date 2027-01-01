@@ -186,8 +186,8 @@ internal fun BimTopChoice(
     if (link != null) {
         var text by remember(link) { mutableStateOf(millimeters(link.offsetMm)) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it }, label = { Text("Desfase mm") }, singleLine = true,
+            BimNumberField(
+                value = text, onValueChange = { text = it }, label = { Text("Desfase mm") },
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = {
@@ -208,11 +208,11 @@ private fun Numbers(
     fields.indices.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             pair.forEach { index ->
-                OutlinedTextField(
+                BimNumberField(
                     value = texts.getOrElse(index) { "" },
                     onValueChange = { new -> texts = texts.toMutableList().also { it[index] = new } },
-                    label = { Text(fields[index].label) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    label = { Text(fields[index].label) },
+                    steps = bimMillimetreSteps(fields[index].label),
                     modifier = Modifier.weight(1f)
                 )
             }

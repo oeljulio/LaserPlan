@@ -79,9 +79,8 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
         )
     }
     @Composable
-    fun input(value: String, label: String, onChange: (String) -> Unit) = OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    fun input(value: String, label: String, onChange: (String) -> Unit) = BimNumberField(
+        value = value, onValueChange = onChange, label = { Text(label) }, steps = bimMillimetreSteps(label)
     )
     AlertDialog(
         onDismissRequest = onClose,
@@ -222,11 +221,10 @@ private fun BimSanitaryEditor(data: BimSanitaryText, onChange: (BimSanitaryText)
         }
     }
     BimSanitaryText.LABELS.forEachIndexed { index, label ->
-        OutlinedTextField(
+        BimNumberField(
             value = data.values[index],
             onValueChange = { new -> onChange(data.copy(values = data.values.toMutableList().also { it[index] = new })) },
-            label = { Text(label) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            label = { Text(label) }, steps = bimMillimetreSteps(label)
         )
     }
     data.vents.forEach { vent ->

@@ -132,12 +132,10 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
     var shutterWidth by remember(style) { mutableStateOf(text(style.shutter?.leafWidthMm)) }
 
     @Composable
-    fun field(index: Int, label: String, modifier: Modifier) = OutlinedTextField(
+    fun field(index: Int, label: String, modifier: Modifier) = BimNumberField(
         value = values[index],
         onValueChange = { value -> values = values.toMutableList().also { it[index] = value } },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        label = { Text(label) }, steps = bimMillimetreSteps(label),
         modifier = modifier.testTag("style-field-$index")
     )
 
@@ -223,10 +221,9 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
                 FilterChip(selected = shutterOpen, onClick = { shutterOpen = true }, label = { Text("Abierta") })
                 FilterChip(selected = !shutterOpen, onClick = { shutterOpen = false }, label = { Text("Cerrada") })
             }
-            OutlinedTextField(
+            BimNumberField(
                 value = shutterWidth, onValueChange = { shutterWidth = it },
-                label = { Text("Ancho de cada hoja (vacío: el del hueco)") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                label = { Text("Ancho de cada hoja (vacío: el del hueco)") },
                 modifier = Modifier.fillMaxWidth()
             )
             if (shutterLeaves == 1) {
@@ -234,14 +231,12 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
-                value = declared, onValueChange = { declared = it }, label = { Text("U fabricante") },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            BimNumberField(
+                value = declared, onValueChange = { declared = it }, label = { Text("U fabricante") }, steps = false,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
-                value = acoustic, onValueChange = { acoustic = it }, label = { Text("RA dBA") },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            BimNumberField(
+                value = acoustic, onValueChange = { acoustic = it }, label = { Text("RA dBA") }, steps = false,
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(

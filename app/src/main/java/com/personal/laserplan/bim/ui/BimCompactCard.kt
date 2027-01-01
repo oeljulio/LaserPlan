@@ -97,15 +97,14 @@ internal fun BimCompactCard(
         if (fields.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 fields.forEachIndexed { index, field ->
-                    OutlinedTextField(
+                    BimNumberField(
                         value = texts.getOrElse(index) { field.text },
                         onValueChange = { new -> texts = texts.toMutableList().also { it[index] = new } },
                         readOnly = field.readOnly,
+                        steps = bimMillimetreSteps(field.label),
                         label = { Text(field.label, maxLines = 1) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { commit() }),
-                        modifier = Modifier.weight(1f).testTag(field.tag)
+                        modifier = Modifier.weight(1f).testTag(field.tag),
+                        onDone = { commit() }
                     )
                 }
             }

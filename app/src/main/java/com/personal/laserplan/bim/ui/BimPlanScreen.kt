@@ -287,16 +287,12 @@ internal fun BimPlanScreen(
                         onClick = { mode = if (mode == BimPlanMode.ALIGN) BimPlanMode.ZONE else BimPlanMode.ALIGN },
                         label = { Text("Alinear a muro") }
                     )
-                    OutlinedTextField(
+                    BimNumberField(
                         value = angle,
                         onValueChange = { angle = it },
-                        singleLine = true,
-                        label = { Text("Giro °") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text, imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { applyAngle() }),
-                        modifier = Modifier.width(96.dp).testTag("print-view-angle")
+                        label = { Text("Giro °") }, steps = false,
+                        modifier = Modifier.width(96.dp).testTag("print-view-angle"),
+                        onDone = { applyAngle() }
                     )
                     TextButton(onClick = { applyAngle() }) { Text("Girar") }
                     TextButton(onClick = { change(view.rotatedTo(view.rotationDegrees + 5.0)) }) { Text("+5°") }

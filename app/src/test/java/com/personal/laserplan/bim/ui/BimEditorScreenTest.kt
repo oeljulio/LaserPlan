@@ -359,11 +359,37 @@ class BimEditorScreenTest {
             viewModel.selectWall(viewModel.state.document.walls().single().id)
         }
         composeRule.onNodeWithTag("dimension-length").performClick()
-        composeRule.onNodeWithTag("dimension-field").performTextInput("2500")
-        composeRule.onNodeWithText("Aplicar").performClick()
+        // El teclado de la app sale solo: la primera cifra sustituye la medida actual.
+        listOf("2", "5", "0", "0").forEach { composeRule.onNodeWithTag("keypad-$it").performClick() }
+        composeRule.onNodeWithTag("keypad-accept").performClick()
         composeRule.runOnIdle {
             val wall = viewModel.state.document.walls().single()
             assertEquals(2500.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)
+        }
+    }
+
+    @Test
+    fun theDimensionLabelsLeaveTheWallHandlesFree() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectWall(viewModel.state.document.walls().single().id)
+        }
+        val canvas = composeRule.onNodeWithTag("bim-plan-canvas").fetchSemanticsNode().boundsInRoot
+        val handles = listOf(0.0, 1500.0, 3000.0).map { x ->
+            val at = viewModel.state.viewport.modelToScreen(
+                BimPoint2(x, 0.0), canvas.width.toDouble(), canvas.height.toDouble()
+            )
+            Offset(canvas.left + at.xPx.toFloat(), canvas.top + at.yPx.toFloat())
+        }
+        val reach = 12f * composeRule.activity.resources.displayMetrics.density
+        listOf("dimension-length", "dimension-reference", "dimension-moving-end").forEach { tag ->
+            val bounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.inflate(reach)
+            handles.forEach { assertFalse("$tag tapa un tirador", bounds.contains(it)) }
         }
     }
 

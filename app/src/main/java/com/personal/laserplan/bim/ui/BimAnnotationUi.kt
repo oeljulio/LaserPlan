@@ -129,15 +129,13 @@ internal fun BimTitleBlockEditor(
         field("Fecha", block.date, "title-date") { block.copy(date = it) }
         if (declaredNorth != null) {
             Text("Norte: ${millimetres(declaredNorth)}° (se cambia en Replanteo · Parcela)")
-        } else OutlinedTextField(
+        } else BimNumberField(
             value = north,
             onValueChange = {
                 north = it
                 onChange(block.copy(northDegrees = it.trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)))
             },
-            singleLine = true,
-            label = { Text("Norte: grados a la derecha de arriba (vacío: sin norte)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            label = { Text("Norte: grados a la derecha de arriba (vacío: sin norte)") }, steps = false,
             modifier = Modifier.fillMaxWidth().testTag("title-north")
         )
         Button(onClick = onDone) { Text("Ver plano") }

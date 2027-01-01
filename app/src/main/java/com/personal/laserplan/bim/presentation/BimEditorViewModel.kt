@@ -277,6 +277,10 @@ data class BimEditorUiState(
     val snapKinds: Set<BimSnapKind> = BIM_SNAP_OPTIONS.flatMapTo(LinkedHashSet()) { it.second },
     /** Dibuja el punto por encima del dedo, para no taparlo. */
     val offsetAim: Boolean = true,
+    /** Un toque con dos dedos cancela lo empezado o deshace. */
+    val twoFingerUndo: Boolean = true,
+    /** Último objeto movido arrastrando, para poder escribir la distancia exacta. */
+    val lastMove: BimLastMove? = null,
     /** Línea del muro que se marca al dibujar. */
     val wallReference: BimWallReference = BimWallReference.AXIS,
     /** Grosor de los muros nuevos genéricos. */
@@ -520,6 +524,7 @@ class BimEditorViewModel(
                 building = decodeBuilding(saved.building),
                 roofTypeId = saved.roofTypeId?.let(::BimSlabTypeId),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
+                twoFingerUndo = saved.twoFingerUndo ?: state.twoFingerUndo,
                 snapKinds = saved.snapKinds ?: state.snapKinds
             )
         }
@@ -1135,7 +1140,8 @@ class BimEditorViewModel(
                 state.slabThicknessMm,
                 state.slabTypeId?.value,
                 encodeBuilding(state.building),
-                state.roofTypeId?.value
+                state.roofTypeId?.value,
+                twoFingerUndo = state.twoFingerUndo
             ),
             state.document.id.value
         )

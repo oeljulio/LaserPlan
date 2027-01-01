@@ -152,10 +152,9 @@ private fun AxisFamily(title: String, help: String, lettered: Boolean, gaps: Mut
     gaps.forEachIndexed { i, text ->
         val name = "Del eje ${axisName(i, lettered)} al ${axisName(i + 1, lettered)}"
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                text, { gaps[i] = it }, label = { Text(name) }, suffix = { Text("mm") }, singleLine = true,
+            BimNumberField(
+                text, { gaps[i] = it }, label = { Text(name) }, suffix = { Text("mm") },
                 isError = distance(text) == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f).testTag((if (lettered) "grid-lettered-" else "grid-numbered-") + i)
             )
             if (gaps.size > 1) TextButton(onClick = { gaps.removeAt(i) }) { Text("Quitar") }
@@ -211,9 +210,9 @@ internal fun BimGridDialog(
                 AxisFamily("A fondo", "Líneas horizontales A, B, C… de abajo arriba.", true, up)
                 TextButton(onClick = { more = !more }) { Text(if (more) "Menos opciones" else "Posición y giro") }
                 if (more) {
-                    OutlinedTextField(x, { x = it }, label = { Text("Cruce 1-A: X mm") }, singleLine = true)
-                    OutlinedTextField(y, { y = it }, label = { Text("Cruce 1-A: Y mm") }, singleLine = true)
-                    OutlinedTextField(angle, { angle = it }, label = { Text("Giro °") }, singleLine = true)
+                    BimNumberField(x, { x = it }, label = { Text("Cruce 1-A: X mm") })
+                    BimNumberField(y, { y = it }, label = { Text("Cruce 1-A: Y mm") })
+                    BimNumberField(angle, { angle = it }, label = { Text("Giro °") }, steps = false)
                 }
                 if (current != null) {
                     TextButton(onClick = { viewModel.setGrid(null); onClose() }) { Text("Borrar ejes") }

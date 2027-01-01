@@ -58,11 +58,10 @@ internal fun BimRingBeamButton(wall: BimWall, viewModel: BimEditorViewModel) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 labels.forEachIndexed { index, label ->
-                    OutlinedTextField(
+                    BimNumberField(
                         value = texts[index],
                         onValueChange = { new -> texts = texts.toMutableList().also { it[index] = new } },
-                        label = { Text(label) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        label = { Text(label) }, steps = bimMillimetreSteps(label)
                     )
                 }
                 if (beam != null) {

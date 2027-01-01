@@ -56,11 +56,10 @@ internal fun BimStripFootingButton(wall: BimWall, current: BimStripFooting?, vie
                     style = MaterialTheme.typography.bodySmall
                 )
                 labels.forEachIndexed { index, label ->
-                    OutlinedTextField(
+                    BimNumberField(
                         value = texts[index],
                         onValueChange = { new -> texts = texts.toMutableList().also { it[index] = new } },
-                        label = { Text(label) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        label = { Text(label) }, steps = bimMillimetreSteps(label)
                     )
                 }
                 if (current != null) {

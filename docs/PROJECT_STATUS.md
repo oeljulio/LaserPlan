@@ -26,6 +26,19 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Mejora táctil, tanda B (en `bim/tactil-b`, sin unir)
+
+01-01-2027. CI #672 (`608b745`) correcta, APK Debug (artefacto `18370827878`) con la firma habitual.
+Corregida tras la primera prueba del usuario; pendiente de una segunda. No cambia el formato de archivo.
+
+- Lupa al arrastrar objetos y tiradores de muro en la planta.
+- Mientras el dedo está en el plano, las medidas ocupan la barra superior; al soltar, «Movido N mm ✎»,
+  junto a la ficha, permite escribir la exacta (objetos y huecos; los muros siguen con su ficha).
+- Las cotas se dibujan apartadas del objeto y de sus tiradores; tocar una abre directamente el teclado.
+- Teclado numérico propio, bajo y sin oscurecer el plano, con ±10 y ±100 en las medidas en milímetros.
+- Toque con dos dedos en la planta: cancela lo empezado o deshace; se desactiva en el menú. No actúa en 3D
+  ni con las herramientas de ejes, contorno o área.
+
 ## Mejora táctil, tanda A (en `main`)
 
 31-12-2026. CI #666 (`87f1a4e`) correcta, APK Debug (artefacto `18364013084`) con la firma habitual.

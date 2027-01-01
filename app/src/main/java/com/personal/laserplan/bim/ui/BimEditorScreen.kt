@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.draggedDistanceMm
+import com.personal.laserplan.bim.presentation.toggleTwoFingerUndo
+import androidx.compose.material3.Checkbox
 import com.personal.laserplan.bim.presentation.redoHere
 import com.personal.laserplan.bim.presentation.undoHere
 import com.personal.laserplan.bim.presentation.frameView
@@ -262,6 +265,20 @@ fun BimEditorScreen(
                 viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
             }
         }
+        var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
+        BimSnapHaptics(state, aimFinger != null)
+        var dragFinger by remember { mutableStateOf<Offset?>(null) }
+        val live = if (aimFinger == null && dragFinger == null) emptyList() else listOfNotNull(
+            state.wallDrag?.let {
+                (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
+                    millimetres(abs(it.valueMm)) + " mm"
+            },
+            if (aimFinger != null) bimAimText(state)
+            else viewModel.draggedDistanceMm()?.let { "Desplazado " + millimetres(it) + " mm" },
+            state.openingPreview?.let { bimOpeningText(state.document, it) },
+            state.cornerHint?.takeIf { state.pendingWallStart != null }
+        )
+        Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val openView = viewModel.openDrawingView()
             Box(Modifier.weight(1f)) {
@@ -312,6 +329,11 @@ fun BimEditorScreen(
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
+                        text = { Text("Deshacer con dos dedos") },
+                        leadingIcon = { Checkbox(checked = state.twoFingerUndo, onCheckedChange = null) },
+                        onClick = { menuOpen = false; viewModel.toggleTwoFingerUndo() }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Revisar obra") },
                         onClick = { menuOpen = false; reviewing = true }
                     )
@@ -330,6 +352,8 @@ fun BimEditorScreen(
                     )
                 }
             }
+        }
+        if (live.isNotEmpty()) BimLiveBar(live, Modifier.matchParentSize())
         }
             if (state.migrationRequired) {
                 Column(
@@ -357,10 +381,9 @@ fun BimEditorScreen(
                 onDismissRequest = { cutDialog = false },
                 title = { Text("Plano de corte de la planta") },
                 text = {
-                    OutlinedTextField(
+                    BimNumberField(
                         value = text, onValueChange = { text = it },
-                        label = { Text("Altura sobre el suelo (mm)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        label = { Text("Altura sobre el suelo (mm)") },
                         modifier = Modifier.testTag("cut-height")
                     )
                 },
@@ -399,8 +422,6 @@ fun BimEditorScreen(
                 viewModel.frameView(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
             }
         }
-        var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
-        BimSnapHaptics(state, aimFinger != null)
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
         var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
         val latestAligning = rememberUpdatedState(aligningArea)
@@ -472,6 +493,12 @@ fun BimEditorScreen(
                     .testTag("bim-plan-canvas")
                     .bimViewHandles(viewModel, latestState)
                     .then(
+                        // Las herramientas que tratan sus propios toques no llevan este atajo.
+                        if (state.activeTool == BimEditorTool.AREA || state.axis != null || state.outline != null) {
+                            Modifier
+                        } else Modifier.bimTwoFingerTap(viewModel)
+                    )
+                    .then(
                         if (state.activeTool == BimEditorTool.WALL) {
                             Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
                         } else if (state.activeTool == BimEditorTool.AREA) {
@@ -504,11 +531,11 @@ fun BimEditorScreen(
                         } else if (state.activeTool != BimEditorTool.SELECT) {
                             // Mismo gesto en todas las herramientas; lo ya colocado se sigue arrastrando.
                             Modifier
-                                .bimDrag(viewModel, latestState, snapTolerancePx)
+                                .bimDrag(viewModel, latestState, snapTolerancePx) { dragFinger = it }
                                 .bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
                         } else {
                             Modifier
-                                .bimDrag(viewModel, latestState, snapTolerancePx)
+                                .bimDrag(viewModel, latestState, snapTolerancePx) { dragFinger = it }
                                 .pointerInput(state.document.revision, state.activeLevelId) {
                                     detectTapGestures { offset ->
                                         // Tocar el plano cierra las ayudas.
@@ -720,19 +747,8 @@ fun BimEditorScreen(
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             BimViewFrame(viewModel, state, canvasSize, surfaceColor, primaryColor)
-            state.wallDrag?.let {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
-                    tonalElevation = 6.dp, shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
-                            millimetres(abs(it.valueMm)) + " mm",
-                        Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-            if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
+            // Mientras se arrastra, las cifras se retiran para dejar ver lo que se mueve.
+            if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null && dragFinger == null) BimTapDimensions(state, viewModel, canvasSize)
             // Mira y lupa van por encima de cotas, textos y del velo de la vista.
             aimFinger?.let { finger ->
                 val measurer = rememberTextMeasurer()
@@ -750,7 +766,13 @@ fun BimEditorScreen(
                     }
                 }
             }
-            if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            dragFinger?.let { finger ->
+                Canvas(Modifier.matchParentSize().clipToBounds()) {
+                    val scene = loupeScene[0] ?: return@Canvas
+                    drawAimAndLoupe(finger, finger, primaryColor) { scene() }
+                }
+            }
+            if (aimFinger != null || dragFinger != null) Unit
             else if (state.openView != null) Row(
                 Modifier.align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically
             ) {
@@ -764,7 +786,7 @@ fun BimEditorScreen(
                     top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 6.dp, end = 6.dp
                 )
             )
-            if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
+            if (aimFinger == null && dragFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(
                         top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 8.dp,
@@ -778,15 +800,7 @@ fun BimEditorScreen(
                         style = MaterialTheme.typography.labelLarge)
                 }
             }
-            state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
-                    tonalElevation = 4.dp, shape = MaterialTheme.shapes.small
-                ) {
-                    Text(it, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            state.openingPreview?.let {
+            if (aimFinger == null && dragFinger == null) state.openingPreview?.let {
                 BimOpeningReadout(state.document, it, Modifier.align(Alignment.TopCenter).padding(8.dp))
             }
             }
@@ -797,15 +811,21 @@ fun BimEditorScreen(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-            BimNotice(
-                state,
+            // Lo que se puede tocar después de soltar va junto a la ficha, al alcance del pulgar.
+            Column(
                 Modifier.align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 12.dp, bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 4.dp)
-                    .zIndex(1f)
-            )
+                    .zIndex(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (aimFinger == null && dragFinger == null) BimMoveChip(viewModel)
+                BimNotice(state, Modifier)
+            }
             // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
             // Se hace invisible sin salir de la composición: no pierde su estado ni mueve el plano.
-            val drawing = aimFinger != null || state.wallDrag != null || state.elementPreview != null
+            val drawing = aimFinger != null || dragFinger != null || state.wallDrag != null ||
+                state.elementPreview != null
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .onSizeChanged { overlayHeight = it.height }
@@ -1224,30 +1244,24 @@ private fun WallPropertiesPanel(
                 TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
+                BimNumberField(
                     value = lengthText,
                     onValueChange = { lengthText = it },
                     modifier = Modifier.weight(1f).testTag("wall-length-field"),
-                    label = { Text("Longitud") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    label = { Text("Longitud") }
                 )
-                OutlinedTextField(
+                BimNumberField(
                     value = thicknessText,
                     onValueChange = { thicknessText = it },
                     readOnly = wall.typeId != null,
                     modifier = Modifier.weight(1f).testTag("wall-thickness-field"),
-                    label = { Text("Ancho") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    label = { Text("Ancho") }
                 )
-                OutlinedTextField(
+                BimNumberField(
                     value = heightText,
                     onValueChange = { heightText = it },
                     modifier = Modifier.weight(1f).testTag("wall-height-field"),
-                    label = { Text("Altura") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    label = { Text("Altura") }
                 )
             }
             // Extremo que se desplaza al cambiar la longitud, nombrado como se ve en pantalla.
@@ -1357,13 +1371,11 @@ private fun WallPropertiesPanel(
                 )
             }
             BimSection("Mover o borrar") {
-                OutlinedTextField(
+                BimNumberField(
                     value = moveText,
                     onValueChange = { moveText = it },
                     modifier = Modifier.fillMaxWidth().testTag("wall-move-field"),
-                    label = { Text("Distancia a mover") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    label = { Text("Distancia a mover") }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(

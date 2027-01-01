@@ -126,15 +126,14 @@ internal fun BimMaterialDialog(
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 BimMaterialProperty.values().forEach { property ->
-                    OutlinedTextField(
+                    BimNumberField(
+                        steps = false,
                         value = values.getValue(property),
                         onValueChange = { values = values + (property to it) },
                         label = {
                             Text(property.label + if (property.unit.isEmpty()) "" else " (" + property.unit + ")")
                         },
                         supportingText = { Text(material.properties[property]?.source ?: "sin dato") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth().testTag("material-" + property.name)
                     )
                 }

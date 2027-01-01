@@ -47,7 +47,9 @@ data class BimDrawingSettings(
     val slabTypeId: String? = null,
     /** Valores de pilares, cubiertas, escaleras y huecos nuevos. */
     val building: String? = null,
-    val roofTypeId: String? = null
+    val roofTypeId: String? = null,
+    /** Toque con dos dedos para deshacer o cancelar. */
+    val twoFingerUndo: Boolean? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -125,6 +127,7 @@ class BimDrawingPreferences(private val file: Path) {
             titleBlock = projectId?.let { values.getProperty("block.$it") },
             building = values.getProperty("building"),
             roofTypeId = projectId?.let { values.getProperty("roofType.$it") },
+            twoFingerUndo = values.getProperty("twoFingerUndo")?.toBoolean(),
             slabTypeId = projectId?.let { values.getProperty("slabType.$it") },
             slabThicknessMm = values.getProperty("slab")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 1.0 }
         )
@@ -139,6 +142,7 @@ class BimDrawingPreferences(private val file: Path) {
         settings.offsetAim?.let { values.setProperty("offsetAim", it.toString()) }
         settings.snapKinds?.let { kinds -> values.setProperty("snaps", kinds.joinToString(",") { it.name }) }
         settings.chainWalls?.let { values.setProperty("chain", it.toString()) }
+        settings.twoFingerUndo?.let { values.setProperty("twoFingerUndo", it.toString()) }
         settings.cornerSnap?.let { values.setProperty("corner", it.toString()) }
         settings.dimensionReference?.let { values.setProperty("dimensionReference", it) }
         settings.cota?.let { values.setProperty("cota", it) }
