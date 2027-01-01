@@ -26,13 +26,15 @@ la planta más baja; las vistas 3D todavía no van a láminas.
 
 ## Cotas, entrega 1 (rama `bim/cotas`, sin unir; pendiente de probar)
 
-CI `53199595327` (#721) correcta sobre `13c6380`: pruebas, lint y APK Debug con la firma de siempre.
+CI `53201487040` (#722) correcta sobre `1110907`: pruebas, lint y APK Debug con la firma de siempre.
 
-- Sin modos: tocar sobre un muro o cerca de él lo acota entero con sus huecos; tocar un hueco, su anchura y lo que hay a
-  cada lado; tocar un pilar, su posición a los ejes o, sin ellos, a los muros.
-- Tocar una esquina o en el vacío empieza una cota por puntos; «Listo» la termina.
-- No se repite una cota ya puesta. Cara interior, exterior o eje, orientación y «Huecos a ejes» se siguen
-  eligiendo abajo. Mismo formato de proyecto.
+- Dos botones, «Elemento» (predeterminado) y «Puntos». Adivinar cuál se quería por el sitio tocado no
+  funcionó con el dedo (probado por el usuario el 2027-01-01).
+- Elemento: tocar un muro lo acota entero con sus huecos; un hueco, su anchura y lo que hay a cada lado;
+  un pilar, su posición a los ejes o, sin ellos, a los muros. No repite cotas ya puestas.
+- Puntos: dos puntos o líneas y la línea de cota; se encadenan y «Listo» termina.
+- La línea de cota sigue al dedo y se fija al soltar, en los dos modos; «Listo» la deja donde salió.
+- Mismo formato de proyecto.
 - Falta: el resto de cotas (entre muros con un toque, forjado, cubierta, escalera) y acotar en alzados.
 
 ## Rango «Desde, Corte, Hasta», cubiertas y menús (en `main`; aprobado el 2027-01-01)
