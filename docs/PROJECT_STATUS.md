@@ -26,7 +26,7 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Modelar en 3D, entrega 2: puertas, ventanas y pasos (rama `bim/3d-huecos`, sin unir; pendiente de prueba en el móvil)
+## Modelar en 3D, entrega 2: puertas, ventanas y pasos (en `main`; probada en el móvil)
 
 - En 3D, botones «Puerta», «Ventana» y «Paso». Un dedo apunta a la cara de un muro (mira por encima del dedo) y coloca al soltar; dos desplazan y acercan; se gira con el cubo.
 - Contorno del hueco sobre el muro con las distancias libres a cada lado. La puerta abre hacia la cara que se toca.
