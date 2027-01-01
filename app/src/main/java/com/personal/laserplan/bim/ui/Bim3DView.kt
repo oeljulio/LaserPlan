@@ -100,7 +100,8 @@ internal fun Bim3DView(
     // Lo ya calculado se usa al momento; los modelos pequeños se generan en el acto
     // y los grandes, fuera del hilo de la interfaz, mostrando mientras la escena anterior.
     val small = state.document.walls().size + state.document.elements().size <= SYNC_SCENE_LIMIT
-    val placing = creating && state.activeTool == BimEditorTool.OPENING
+    val placing = creating &&
+        (state.activeTool == BimEditorTool.OPENING || state.activeTool == BimEditorTool.COLUMN)
     // Al crear se aparta un momento lo que tapa la planta en la que se trabaja.
     val hidden = remember(state.hiddenIds, state.document, state.activeLevelId, placing) {
         if (placing) state.hiddenIds + BimCreationView.covering(state.document, state.activeLevelId)

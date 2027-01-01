@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -25,17 +26,25 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.aimColumnAt
 import com.personal.laserplan.bim.presentation.aimOpeningAt
+import com.personal.laserplan.bim.presentation.placeColumnAt
 import com.personal.laserplan.bim.presentation.placeOpening
 import com.personal.laserplan.bim.presentation.previewOpening
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
 import com.personal.laserplan.geometry.bim.BimStoreys
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
@@ -56,6 +65,8 @@ internal fun Bim3DAim(
     val latestScene = rememberUpdatedState(scene)
     val latestAiming = rememberUpdatedState(onAiming)
     var aim by remember { mutableStateOf<Offset?>(null) }
+    // El dedo está donde no se puede situar un punto en el suelo.
+    var lost by remember { mutableStateOf(false) }
     val measurer = rememberTextMeasurer()
     Canvas(
         Modifier.fillMaxSize().testTag("bim-3d-aim").pointerInput(viewModel) {
@@ -67,20 +78,29 @@ internal fun Bim3DAim(
                 var current = latestCamera.value
                 var navigating = false
                 var finger = down.position
+                var column: Pair<BimPoint2, Double>? = null
                 fun point() {
                     val target = if (!latestState.value.offsetAim) finger
                     else Offset(finger.x, if (finger.y < 2 * lift) finger.y / 2 else finger.y - lift)
                     aim = target
                     val view = current ?: return
+                    latestAiming.value(true)
+                    if (latestState.value.activeTool == BimEditorTool.COLUMN) {
+                        column = floorAim(latestState.value, view, target, width, height, 24.dp.toPx())
+                        lost = column == null
+                        viewModel.aimColumnAt(column?.first, column?.second ?: 1.0)
+                        return
+                    }
                     val model = latestScene.value ?: return
                     viewModel.aimOpeningAt(
                         view.hit(model, target.x.toDouble(), target.y.toDouble(), width, height)
                     )
-                    latestAiming.value(true)
                 }
                 fun stop() {
                     aim = null
+                    lost = false
                     viewModel.previewOpening(null, 0.0)
+                    viewModel.aimColumnAt(null, 1.0)
                     latestAiming.value(false)
                 }
                 point()
@@ -112,7 +132,9 @@ internal fun Bim3DAim(
                     if (pressed.isEmpty()) break
                 }
                 if (!navigating) {
-                    viewModel.placeOpening()
+                    if (latestState.value.activeTool == BimEditorTool.COLUMN) {
+                        column?.let { viewModel.placeColumnAt(it.first, it.second) }
+                    } else viewModel.placeOpening()
                     stop()
                 }
             }
@@ -120,13 +142,71 @@ internal fun Bim3DAim(
     ) {
         val view = camera ?: return@Canvas
         state.openingPreview?.let { drawOpeningAim(state, it, view, measurer) }
+        val ghost = state.previewGhost as? BimColumn
+        if (aim != null && ghost != null) drawColumnAim(state, ghost, view)
         aim?.let { at ->
-            val colour = if (state.openingPreview == null) Color(0xFFD92D20) else Color(0xFF12B76A)
+            val found = if (state.activeTool == BimEditorTool.COLUMN) !lost else state.openingPreview != null
+            val colour = if (!found) Color(0xFFD92D20) else Color(0xFF12B76A)
             drawCircle(colour, 5.dp.toPx(), at)
             drawLine(colour, Offset(at.x - 16.dp.toPx(), at.y), Offset(at.x + 16.dp.toPx(), at.y), 2.dp.toPx())
             drawLine(colour, Offset(at.x, at.y - 16.dp.toPx()), Offset(at.x, at.y + 16.dp.toPx()), 2.dp.toPx())
+            if (lost) {
+                val text = measurer.measure(
+                    "Gira la vista para ver el suelo",
+                    TextStyle(color = Color.White, background = Color(0xDD10213A), fontSize = 14.sp)
+                )
+                val left = (at.x - text.size.width / 2f).coerceIn(0f, maxOf(0f, size.width - text.size.width))
+                drawText(text, topLeft = Offset(left, at.y + 20.dp.toPx()))
+            }
         }
     }
+}
+
+/**
+ * Punto del suelo de la planta activa bajo [target] y alcance de los imanes allí, equivalente
+ * a [reachPx] píxeles. Nulo si la vista mira el suelo de canto.
+ */
+private fun floorAim(
+    state: BimEditorUiState, camera: BimOrbitCamera, target: Offset, width: Double, height: Double, reachPx: Float
+): Pair<BimPoint2, Double>? {
+    val z = state.document.level(state.activeLevelId)?.elevationMm ?: return null
+    val point = camera.ground(target.x.toDouble(), target.y.toDouble(), width, height, z) ?: return null
+    val right = camera.basis().first
+    val here = camera.project(BimPoint3(point.xMm, point.yMm, z), width, height) ?: return null
+    val there = camera.project(
+        BimPoint3(point.xMm + right.xMm * 100.0, point.yMm + right.yMm * 100.0, z), width, height
+    ) ?: return null
+    val pixels = hypot(there.first - here.first, there.second - here.second) / 100.0
+    if (pixels <= 0.0) return null
+    return point to (reachPx / pixels).coerceIn(1.0, 1000.0)
+}
+
+/** El pilar que se va a poner, con su altura, y con qué pilares queda alineado. */
+private fun DrawScope.drawColumnAim(state: BimEditorUiState, column: BimColumn, camera: BimOrbitCamera) {
+    val base = state.document.level(column.levelId)?.elevationMm ?: return
+    fun screen(point: BimPoint2, z: Double): Offset? = camera
+        .project(BimPoint3(point.xMm, point.yMm, z), size.width.toDouble(), size.height.toDouble())
+        ?.let { Offset(it.first.toFloat(), it.second.toFloat()) }
+    val ink = Color(0xFF12B76A)
+    fun line(from: Offset?, to: Offset?, width: Float, effect: PathEffect? = null) {
+        if (from != null && to != null) drawLine(ink, from, to, width.dp.toPx(), pathEffect = effect)
+    }
+    val top = base + column.heightMm
+    BimElementPlacement.rings(column).forEach { ring ->
+        ring.indices.forEach {
+            val a = ring[it]
+            val b = ring[(it + 1) % ring.size]
+            line(screen(a, base), screen(b, base), 3f)
+            line(screen(a, top), screen(b, top), 2f)
+            line(screen(a, base), screen(a, top), 2f)
+        }
+    }
+    val at = column.location
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+    state.document.elements().filterIsInstance<BimColumn>()
+        .filter { it.levelId == column.levelId && it.id != column.id }
+        .filter { abs(it.location.xMm - at.xMm) < 1.0 || abs(it.location.yMm - at.yMm) < 1.0 }
+        .forEach { line(screen(at, base), screen(it.location, base), 1.5f, dashes) }
 }
 
 /** El hueco sobre la cara del muro que se está mirando y la distancia libre a cada lado. */

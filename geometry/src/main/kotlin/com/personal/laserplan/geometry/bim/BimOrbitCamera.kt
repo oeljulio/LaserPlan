@@ -129,17 +129,35 @@ data class BimOrbitCamera(
         return (x + 1.0) * widthPx / 2.0 to (1.0 - y) * heightPx / 2.0
     }
 
-    /** Lo más cercano bajo el punto de pantalla, o nulo. */
-    fun hit(scene: BimScene, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): BimPickHit? {
+    /**
+     * Punto del suelo a la cota [zMm] bajo el punto de pantalla. Nulo si la vista mira ese
+     * plano casi de canto o si queda detrás: ahí no se puede situar nada con precisión.
+     */
+    fun ground(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, zMm: Double): BimPoint2? {
         if (widthPx <= 0.0 || heightPx <= 0.0) return null
+        val (origin, direction) = ray(xPx, yPx, widthPx, heightPx)
+        if (abs(direction.z) < GRAZING) return null
+        val distance = (zMm - origin.z) / direction.z
+        if (distance <= 0.0) return null
+        val point = origin + direction * distance
+        return BimPoint2(point.x, point.y)
+    }
+
+    /** Origen y sentido unitario de lo que se ve por el punto de pantalla. */
+    private fun ray(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): Pair<V, V> {
         val t = tan(Math.toRadians(fovDegrees) / 2.0)
         val ndcX = (2.0 * xPx / widthPx - 1.0) * t * widthPx / heightPx
         val ndcY = (1.0 - 2.0 * yPx / heightPx) * t
         // En paralela todos los rayos son paralelos y salen de muy atrás.
-        val origin = if (parallel) {
-            v(eye()) + (right() * ndcX + up() * ndcY) * distanceMm + back() * MAX_DISTANCE_MM
-        } else v(eye())
-        val direction = if (parallel) back() * -1.0 else (back() * -1.0 + right() * ndcX + up() * ndcY).unit()
+        return if (parallel) {
+            v(eye()) + (right() * ndcX + up() * ndcY) * distanceMm + back() * MAX_DISTANCE_MM to back() * -1.0
+        } else v(eye()) to (back() * -1.0 + right() * ndcX + up() * ndcY).unit()
+    }
+
+    /** Lo más cercano bajo el punto de pantalla, o nulo. */
+    fun hit(scene: BimScene, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): BimPickHit? {
+        if (widthPx <= 0.0 || heightPx <= 0.0) return null
+        val (origin, direction) = ray(xPx, yPx, widthPx, heightPx)
         var best: String? = null
         var opening = false
         var nearest = Double.MAX_VALUE
@@ -231,5 +249,7 @@ data class BimOrbitCamera(
         const val MIN_DISTANCE_MM = 500.0
         const val MAX_DISTANCE_MM = 500_000.0
         const val MAX_PITCH = 90.0
+        /** Seno del ángulo mínimo entre la mirada y el suelo: unos 4 grados. */
+        private const val GRAZING = 0.07
     }
 }

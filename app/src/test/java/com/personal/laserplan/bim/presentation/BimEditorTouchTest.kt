@@ -90,6 +90,32 @@ class BimEditorTouchTest {
     }
 
     @Test
+    fun aColumnPointedOnTheFloorIn3dSnapsAsInPlanAndASecondTapSelectsIt() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 0.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 0.0))
+        editor.setTool(BimEditorTool.SELECT)
+        editor.setTool(BimEditorTool.COLUMN)
+
+        editor.aimColumnAt(BimPoint2(2000.0, 2000.0), 100.0)
+        assertNotNull(editor.state.previewGhost)
+        editor.aimColumnAt(null, 100.0)
+        assertNull(editor.state.previewGhost)
+        assertNull(editor.state.previewPoint)
+
+        editor.placeColumnAt(BimPoint2(2000.0, 2000.0), 100.0)
+        val column = editor.state.document.elements().single()
+        assertEquals(2000.0, column.location.xMm, 100.0)
+        assertEquals(2000.0, column.location.yMm, 100.0)
+
+        editor.placeColumnAt(column.location, 100.0)
+        assertEquals(BimEditorTool.SELECT, editor.state.activeTool)
+        assertEquals(column.id, editor.state.selectedElementId)
+        assertEquals(1, editor.state.document.elements().size)
+    }
+
+    @Test
     fun aDoorPointedNearACornerStaysOnThePointedWall() {
         val editor = editor()
         editor.setTool(BimEditorTool.WALL)
