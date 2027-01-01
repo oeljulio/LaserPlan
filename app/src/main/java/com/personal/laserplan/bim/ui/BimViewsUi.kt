@@ -70,13 +70,13 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
             val boxes = withContext(Dispatchers.Default) {
                 sheet.placements.mapNotNull { placement ->
                     base.view(placement.viewId)?.let {
-                        val drawn = viewModel.contentOf(state.document, state.cutHeightMm, it, base.ownedIds)
+                        val drawn = viewModel.contentOf(state.document, state.generalCutHeightMm, it, base.ownedIds)
                         BimPaperBox(placement.xMm, placement.yMm, drawn.widthMm, drawn.heightMm)
                     }
                 }
             }
             val drawn = withContext(Dispatchers.Default) {
-                viewModel.contentOf(state.document, state.cutHeightMm, view, base.ownedIds)
+                viewModel.contentOf(state.document, state.generalCutHeightMm, view, base.ownedIds)
             }
             val spot = BimSheetComposer.freeSpot(
                 sheet, boxes, drawn.widthMm, drawn.heightMm,

@@ -26,6 +26,14 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Visibilidad y plano de corte (rama `bim/3d-visibilidad`, sin unir; pendiente de prueba en el móvil)
+
+- «Visibilidad»: plantas enteras, ejes y niveles en 3D, y lista de lo ocultado a mano con «Mostrar» por fila.
+- Botón «Caja» en 3D para mostrar u ocultar la caja sin quitar el recorte.
+- Altura de corte propia de cada planta y de cada vista guardada. Las que no tienen una usan la general, así que lo existente no cambia.
+- Formato de láminas 8 (solo si se usa lo nuevo); los archivos anteriores se leen igual.
+- Límites: ejes y niveles se dibujan por encima del modelo, sin taparse con él; los ejes, en la planta activa.
+
 ## Modelar en 3D, entrega 2: puertas, ventanas y pasos (en `main`; probada en el móvil)
 
 - En 3D, botones «Puerta», «Ventana» y «Paso». Un dedo apunta a la cara de un muro (mira por encima del dedo) y coloca al soltar; dos desplazan y acercan; se gira con el cubo.

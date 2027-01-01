@@ -33,11 +33,16 @@ object BimSheetCodec {
     private const val SITE_VERSION = 6L
     /** Vistas 3D guardadas. */
     private const val SPATIAL_VERSION = 7L
+    /** Altura de corte por vista, plantas ocultas, y ejes o niveles en 3D. */
+    private const val VIEW_OPTIONS_VERSION = 8L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(
             "format" to FORMAT,
-            "version" to if (set.views.any { it.kind == BimViewKind.SPATIAL }) SPATIAL_VERSION
+            "version" to if (set.views.any {
+                    it.cutHeightMm != null || it.hiddenLevels.isNotEmpty() || it.axes3d || it.levels3d
+                }) VIEW_OPTIONS_VERSION
+            else if (set.views.any { it.kind == BimViewKind.SPATIAL }) SPATIAL_VERSION
             else if (set.views.any { it.kind == BimViewKind.SITE }) SITE_VERSION
             else if (set.views.any { it.kind.isVertical }) VERTICAL_VERSION else VERSION,
             "textScales" to set.textScales.toSortedMap().mapValues { it.value.toLong() },
@@ -54,6 +59,10 @@ object BimSheetCodec {
                     "hiddenTypes" to view.hiddenTypes.sorted(),
                     "hiddenModel" to view.hiddenModel.map { it.name }.sorted()
                 ).apply {
+                    view.cutHeightMm?.let { put("cutHeight", it) }
+                    if (view.hiddenLevels.isNotEmpty()) put("hiddenLevels", view.hiddenLevels.sorted())
+                    if (view.axes3d) put("axes3d", true)
+                    if (view.levels3d) put("levels3d", true)
                     view.section?.let {
                         put("section", listOf(it.from.xMm, it.from.yMm, it.to.xMm, it.to.yMm, it.depthMm))
                         put("flipped", it.flipped)
@@ -94,7 +103,7 @@ object BimSheetCodec {
     fun decode(text: String): BimSheetSet = runCatching {
         val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
         val version = (root["version"] as Number).toLong()
-        require(root["format"] == FORMAT && version in 1L..SPATIAL_VERSION) {
+        require(root["format"] == FORMAT && version in 1L..VIEW_OPTIONS_VERSION) {
             "Versión de láminas no soportada."
         }
         fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }
@@ -127,10 +136,17 @@ object BimSheetCodec {
                     )
                 }
             )
+            // Lo añadido en la versión 8 es opcional: sin ello la vista queda como estaba.
+            val options = view.copy(
+                cutHeightMm = item["cutHeight"]?.let(::number),
+                hiddenLevels = (item["hiddenLevels"] as List<*>?)?.map { it as String }?.toSet().orEmpty(),
+                axes3d = item["axes3d"] as Boolean? ?: false,
+                levels3d = item["levels3d"] as Boolean? ?: false
+            )
             // La primera versión solo sabía si había trama y no tenía cotas propias.
-            if (version == 1L) view.copy(
+            if (version == 1L) options.copy(
                 detail = if (item["hatched"] as Boolean) BimViewDetail.HIGH else BimViewDetail.LOW
-            ) else view.copy(
+            ) else options.copy(
                 detail = BimViewDetail.valueOf(item["detail"] as String),
                 draftingIds = strings("draftingIds"), levelNotes = item["levelNotes"] as Boolean,
                 hiddenTypes = strings("hiddenTypes"),

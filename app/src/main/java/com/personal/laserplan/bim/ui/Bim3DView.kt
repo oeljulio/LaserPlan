@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.Bim3DReferences
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.personal.laserplan.bim.presentation.showCropHandles
 import com.personal.laserplan.geometry.bim.BimCreationView
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.hiddenIds
@@ -306,6 +309,27 @@ internal fun Bim3DView(
         )
         // Encima de los gestos de mirar y debajo del cubo de vistas, que sigue girando.
         if (placing) Bim3DAim(state, viewModel, camera, onCamera, scene) { latestMoving.value(it) }
+        val references = state.visibility
+        if (camera != null && scene != null && !scene.isEmpty &&
+            (references.axes3d || references.levelLines3d)
+        ) {
+            val measurer = rememberTextMeasurer()
+            val axes = remember(state.document, state.activeLevelId, references) {
+                if (references.axes3d) Bim3DReferences.axes(state.document, state.activeLevelId, references.levels)
+                else emptyList()
+            }
+            val levels = remember(state.document, scene, references) {
+                if (references.levelLines3d) {
+                    Bim3DReferences.levels(state.document, scene.minimum, scene.maximum, references.levels)
+                } else emptyList()
+            }
+            val axisInk = MaterialTheme.colorScheme.error
+            val levelInk = MaterialTheme.colorScheme.secondary
+            Canvas(Modifier.fillMaxSize().testTag("bim-3d-references")) {
+                draw3DReferences(axes, camera, axisInk, measurer)
+                draw3DReferences(levels, camera, levelInk, measurer)
+            }
+        }
         val cropBox = cropDraft?.second ?: state.crop3d.box.takeIf { state.cropHandles }
         if (camera != null && cropBox != null) {
             val cropInk = MaterialTheme.colorScheme.tertiary
@@ -342,6 +366,10 @@ internal fun Bim3DView(
                 FilledTonalButton(onClick = { cropDialog = true }, modifier = Modifier.testTag("bim-3d-crop")) {
                     Text(if (state.crop3d.box == null) "Recorte" else "Recorte ✓")
                 }
+                if (state.crop3d.box != null) FilledTonalButton(
+                    onClick = { viewModel.showCropHandles(!state.cropHandles) },
+                    modifier = Modifier.testTag("bim-3d-crop-show")
+                ) { Text(if (state.cropHandles) "Caja ✓" else "Caja") }
             }
             if (cropDialog) {
                 BimCropDialog(state, viewModel, whole, camera, selected) { cropDialog = false }
