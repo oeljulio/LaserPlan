@@ -26,6 +26,16 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Mejora táctil, tanda C (rama `bim/tactil-c`, sin unir; pendiente de prueba en el móvil)
+
+- Barra: nuevas categorías «Pluviales» y «Cerrajería»; las categorías se deslizan y miden 48 dp; «Ayudas» queda fija.
+- Ficha compacta: botón «Tipo» (muro, hueco, forjado y objetos con tipos guardados en el proyecto).
+- «Copiar»: huecos a lo largo de su muro y objetos en cuatro direcciones, con separación y número de copias (1–50).
+- «Varios» (solo en planta 2D): elegir objetos tocando, moverlos o copiarlos juntos. Un solo Deshacer.
+- `BimCopies` en `:geometry`; no cambia el formato de archivo.
+- Límites: no se copian ni se agrupan muros, forjados, cubiertas, techos ni alicatados; los huecos no entran en grupos; las copias no llevan zapatas ni huecos de forjado.
+- El punto «ocultar asas de estirar en pilares con tipo» no requirió cambios: los pilares no tienen asas de estirar.
+
 ## Mejora táctil, tanda B (en `main`)
 
 01-01-2027. CI #672 (`608b745`) correcta, APK Debug (artefacto `18370827878`) con la firma habitual.

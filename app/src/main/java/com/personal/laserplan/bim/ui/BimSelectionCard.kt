@@ -61,7 +61,9 @@ private fun String.number(): Double? = trim().replace(',', '.').toDoubleOrNull()
  * ningún objeto con ficha.
  */
 @Composable
-internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewModel, onMore: () -> Unit) {
+internal fun BimSelectionCard(
+    state: BimEditorUiState, viewModel: BimEditorViewModel, canGroup: Boolean = true, onMore: () -> Unit
+) {
     val opening = state.selectedOpeningId?.let(state.document::opening)
     val wall = state.selectedWallId?.let(state.document::wall)
     val slab = state.selectedSlabId?.let(state.document::slab)
@@ -73,7 +75,7 @@ internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewM
         opening != null -> OpeningCard(state, opening, viewModel, onMore, close)
         wall != null -> WallCard(state, wall, viewModel, onMore, close)
         slab != null -> SlabCard(state, slab, viewModel, onMore, close)
-        element != null -> ElementCard(state, element, viewModel, onMore, close)
+        element != null -> ElementCard(state, element, viewModel, canGroup, onMore, close)
         foundation != null -> BimCompactCard(
             foundation, BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close,
             onHide = viewModel::hideSelection
@@ -316,7 +318,7 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
 
 @Composable
 private fun ElementCard(
-    state: BimEditorUiState, element: BimBuildingElement, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit
+    state: BimEditorUiState, element: BimBuildingElement, viewModel: BimEditorViewModel, canGroup: Boolean, onMore: () -> Unit, onClose: () -> Unit
 ) {
     val measures = measures(element)
     val initial = measures.map { formatMillimeters(it.value) }
@@ -348,7 +350,7 @@ private fun ElementCard(
                 var copying by remember { mutableStateOf(false) }
                 BimCardAction("Copiar", "card-copy") { copying = true }
                 if (copying) BimCopyDialog(viewModel) { copying = false }
-                BimCardAction("Varios", "card-group") { viewModel.startGroup() }
+                if (canGroup) BimCardAction("Varios", "card-group") { viewModel.startGroup() }
             }
         },
         onDelete = viewModel::deleteSelection,
