@@ -461,11 +461,9 @@ object BimFoundationGeometry {
             column.levelId == level.id &&
                 stripRings.none { BimRoomGeometry.shellAt(listOf(it), column.location) != null }
         }
-        val walls = document.walls().filter { it.levelId == level.id && it.id !in onStrip }.mapNotNull { wall ->
-            val a = document.node(wall.startNodeId)?.position ?: return@mapNotNull null
-            val b = document.node(wall.endNodeId)?.position ?: return@mapNotNull null
-            strip(a, b, wall.thicknessMm)
-        }
+        // Los muros entran con sus uniones ya recortadas: un extremo cortado en recto
+        // asomaba por fuera de la fachada en las esquinas en ángulo.
+        val walls = BimLevelGeometry.of(document, level.id).profiles.filter { it.wallId !in onStrip }.map { it.ring }
         val links = if (data.automaticBeams) links(columns) else emptyList()
         val outlines = columns.map { BimBuildingGeometry.footprint(it) } + walls +
             links.mapNotNull { (a, b) -> strip(a, b, columns.minOf { it.widthMm }) }

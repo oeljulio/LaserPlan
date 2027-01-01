@@ -1264,7 +1264,10 @@ object BimSceneBuilder {
             return
         }
         // Las aristas salen del volumen entero, sin rayas entre franjas.
-        pieces.forEach { solid(it, { bottom }, { top }, ArrayList(), edges) }
+        val outline = ArrayList<BimPoint3>()
+        pieces.forEach { solid(it, { bottom }, { top }, ArrayList(), outline) }
+        // Sobre la capa resistente no hay borde donde el acabado rodea un pilar o un muro.
+        edges += BimEdgeClip.outside(outline, bands.filter { it.first >= high - 0.01 })
         for ((a, b, around) in bands) {
             for (piece in BimRoomGeometry.minus(ring, cuts + around)) {
                 solid(piece, { a }, { b }, triangles, ArrayList())

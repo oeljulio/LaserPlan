@@ -32,6 +32,9 @@ object BimRoomGeometry {
     /** Sella las grietas de redondeo entre regiones contiguas; no cambia el modelo. */
     private const val SEAM_MM = 0.01
 
+    /** Un resto de resta más fino que esto no es material: es redondeo. */
+    private const val SLIVER_MM = 0.05
+
     /** Media anchura de una línea divisoria y lo que se prolonga para tocar el muro. */
     private const val SEPARATOR_HALF_MM = 0.5
     private const val SEPARATOR_REACH_MM = 2.0
@@ -107,10 +110,12 @@ object BimRoomGeometry {
     fun shells(regions: List<BimPlanRegion>): List<List<BimPoint2>> {
         if (regions.isEmpty()) return emptyList()
         val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
-        // El mismo sellado de grietas que al detectar recintos.
-        val union = BufferOp.bufferOp(
+        // El mismo sellado de grietas que al detectar recintos, y se deshace después:
+        // el borde del forjado es la cara exterior del muro, no una centésima más.
+        val sealed = BufferOp.bufferOp(
             UnaryUnionOp.union(regions.map { polygon(it.outerRing, it.holes) }), SEAM_MM, parameters
         )
+        val union = BufferOp.bufferOp(sealed, -SEAM_MM, parameters)
         val shells = (0 until union.numGeometries).mapNotNull { union.getGeometryN(it) as? Polygon }
             .filter { it.numInteriorRing > 0 }
             .map { factory.createPolygon(it.exteriorRing.coordinates) }
@@ -181,7 +186,7 @@ object BimRoomGeometry {
             return if ((signedArea(points) > 0.0) == counter) points else points.reversed()
         }
         return (0 until rest.numGeometries).mapNotNull { rest.getGeometryN(it) as? Polygon }
-            .filter { !it.isEmpty }
+            .filter { !it.isEmpty && 2.0 * it.area / it.length >= SLIVER_MM }
             .map { piece ->
                 listOf(oriented(piece.exteriorRing.coordinates, true)) +
                     (0 until piece.numInteriorRing).map { oriented(piece.getInteriorRingN(it).coordinates, false) }

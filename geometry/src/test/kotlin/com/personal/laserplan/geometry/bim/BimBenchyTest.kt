@@ -346,6 +346,44 @@ class BimBenchyTest {
     }
 
     @Test
+    fun noSheetOfFloorFinishCoversTheFootOfAnUpperColumn() {
+        build()
+        val scene = BimSceneBuilder.build(document)
+        val finished = document.level(BimLevelId("planta-1"))!!.elevationMm
+        fun onFoot(p: BimPoint3) = kotlin.math.abs(p.yMm - 7125.0) < 0.1 && p.xMm > 8876.0 && p.xMm < 9124.0
+        // Delante del pilar, sobre la estructura, no queda ninguna cara de solado o mortero.
+        val sheet = scene.meshes.filter { it.kind == BimMeshKind.SLAB }.flatMap { it.triangles.chunked(3) }
+            .filter { face -> face.all { it.zMm > finished - 55.1 && it.zMm < finished + 0.1 } }
+            .filter { face ->
+                onFoot(
+                    BimPoint3(
+                        face.sumOf { it.xMm } / 3.0, face.sumOf { it.yMm } / 3.0, face.sumOf { it.zMm } / 3.0
+                    )
+                )
+            }
+        assertEquals(emptyList<List<BimPoint3>>(), sheet)
+        // Ni una raya a la cota del piso terminado que lo cruce.
+        val lines = scene.edges.chunked(2).filter { (a, b) ->
+            kotlin.math.abs(a.zMm - finished) < 0.1 && kotlin.math.abs(b.zMm - finished) < 0.1 &&
+                onFoot(BimPoint3((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0, finished)) ||
+                kotlin.math.abs(a.zMm - finished) < 0.1 && kotlin.math.abs(b.zMm - finished) < 0.1 &&
+                kotlin.math.abs(a.yMm - 7125.0) < 0.1 && kotlin.math.abs(b.yMm - 7125.0) < 0.1 &&
+                minOf(a.xMm, b.xMm) < 9000.0 && maxOf(a.xMm, b.xMm) > 9000.0
+        }
+        assertEquals(emptyList<List<BimPoint3>>(), lines)
+    }
+
+    @Test
+    fun theSlabOnGradeEndsCleanAtTheFacadesOfTheChamfer() {
+        build()
+        val ground = document.levels().first()
+        val slab = BimSceneBuilder.build(document).meshes.filter { it.kind == BimMeshKind.SLAB }
+            .flatMap { it.triangles }.filter { it.zMm <= ground.elevationMm + 0.1 }
+        assertTrue(slab.isNotEmpty())
+        assertTrue("la solera asoma de la fachada", slab.all { it.yMm <= 7125.1 })
+    }
+
+    @Test
     fun theBenchyIsBuiltDrawnAndSaved() {
         build()
         val scene = BimSceneBuilder.build(document)
