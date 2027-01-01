@@ -28,14 +28,14 @@ correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habit
 
 ## Mejora táctil, tanda B (en `bim/tactil-b`, sin unir)
 
-31-12-2026. CI #669 (`7c0f411`) correcta, APK Debug (artefacto `18365448940`) con la firma habitual.
-Pendiente de prueba en el móvil. No cambia el formato de archivo.
+01-01-2027. CI #672 (`608b745`) correcta, APK Debug (artefacto `18370827878`) con la firma habitual.
+Corregida tras la primera prueba del usuario; pendiente de una segunda. No cambia el formato de archivo.
 
 - Lupa al arrastrar objetos y tiradores de muro en la planta.
-- Distancia junto al plano mientras se arrastra; al soltar, «Movido N mm ✎» permite escribir la exacta
-  (objetos y huecos; los tiradores de muro siguen con la ficha del muro).
-- Teclado numérico propio en los campos de números, con ±10 y ±100 en las medidas en milímetros.
-  El teclado del sistema ya no sale en esos campos.
+- Mientras el dedo está en el plano, las medidas ocupan la barra superior; al soltar, «Movido N mm ✎»,
+  junto a la ficha, permite escribir la exacta (objetos y huecos; los muros siguen con su ficha).
+- Las cotas se dibujan apartadas del objeto y de sus tiradores; tocar una abre directamente el teclado.
+- Teclado numérico propio, bajo y sin oscurecer el plano, con ±10 y ±100 en las medidas en milímetros.
 - Toque con dos dedos en la planta: cancela lo empezado o deshace; se desactiva en el menú. No actúa en 3D
   ni con las herramientas de ejes, contorno o área.
 
