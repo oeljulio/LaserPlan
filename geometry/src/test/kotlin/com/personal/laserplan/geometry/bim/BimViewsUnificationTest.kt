@@ -84,13 +84,18 @@ class BimViewsUnificationTest {
     @Test
     fun laPuertaEnseñaElArcoDeApertura() {
         var document = room()
+        val style = BimOpeningCatalog.templates
+            .first { it.category == BimOpeningType.DOOR && it.operation == BimOpeningOperation.SWING }
+            .copy(id = BimOpeningStyleId("batiente"), name = "Batiente")
+        document = BimCommandProcessor.execute(document, BimCommand.PutOpeningStyle(style)).document
         val door = BimOpening(
-            BimOpeningId("p1"), BimWallId("m0"), BimOpeningType.DOOR, 1000.0, 900.0, BimSillHeight.Defined(0.0), 2100.0
+            BimOpeningId("p1"), BimWallId("m0"), BimOpeningType.DOOR, 1000.0, style.holeWidthMm,
+            BimSillHeight.Defined(0.0), style.holeHeightMm, styleId = style.id
         )
         document = BimCommandProcessor.execute(document, BimCommand.PutOpening(door)).document
         val arcs = BimPlanSheetBuilder.swing(document, door).filterIsInstance<BimSheetArc>()
         assertTrue(arcs.isNotEmpty())
-        assertTrue(arcs.all { it.radiusMm in 700.0..900.0 })
+        assertTrue(arcs.all { it.radiusMm == style.widthMm })
     }
 
     @Test
