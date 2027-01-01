@@ -39,7 +39,8 @@ enum class BimElementType(val code: String) {
     MATERIAL("material"),
     SITE("site"),
     SECTION_TYPE("section-type"),
-    PART_TYPE("part-type")
+    PART_TYPE("part-type"),
+    OBJECT_DEFINITION("object-definition")
 }
 
 /**

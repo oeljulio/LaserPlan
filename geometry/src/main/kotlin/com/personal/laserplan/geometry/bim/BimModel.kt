@@ -573,8 +573,11 @@ class BimDocument internal constructor(
     sectionTypes: Map<BimSectionTypeId, BimSectionType> = emptyMap(),
     partTypes: Map<BimPartTypeId, BimPartType> = emptyMap(),
     /** Emplazamiento: ubicación, norte, parcela y terreno. */
-    val site: BimSite = BimSite()
+    val site: BimSite = BimSite(),
+    /** Definiciones de objetos del proyecto: las colocadas y las creadas por el usuario. */
+    objectDefinitions: Map<String, BimObjectDefinition> = emptyMap()
 ) {
+    internal val objectDefinitionStore: Map<String, BimObjectDefinition> = immutableMap(objectDefinitions)
     internal val elementStore: Map<BimBuildingId, BimBuildingElement> = immutableMap(elements)
     internal val slabTypeStore: Map<BimSlabTypeId, BimSlabType> = immutableMap(slabTypes)
     internal val slabStore: Map<BimSlabId, BimSlab> = immutableMap(slabs)
@@ -611,7 +614,7 @@ class BimDocument internal constructor(
     fun withNewIdentity(newId: BimDocumentId = BimDocumentId.generate()): BimDocument = BimDocument(
         newId, name, revision, levelStore, nodeStore, wallStore, openingStore, spaceStore,
         documentationStore, draftingStore, parameterProvenanceStore, wallTypeStore, materialStore,
-        openingStyleStore, slabStore, slabTypeStore, elementStore, sectionTypeStore, partTypeStore, site
+        openingStyleStore, slabStore, slabTypeStore, elementStore, sectionTypeStore, partTypeStore, site, objectDefinitionStore
     )
 
     init {
@@ -653,6 +656,11 @@ class BimDocument internal constructor(
     /** Busca un tipo de forjado. */
     fun slabType(id: BimSlabTypeId): BimSlabType? = slabTypeStore[id]
     /** Devuelve los tipos de pilar y viga en orden estable por ID. */
+    fun objectDefinitions(): List<BimObjectDefinition> =
+        immutableList(objectDefinitionStore.values.sortedBy { it.id })
+
+    fun objectDefinition(id: String): BimObjectDefinition? = objectDefinitionStore[id]
+
     fun sectionTypes(): List<BimSectionType> = immutableList(sectionTypeStore.values.sortedBy { it.id.value })
     /** Tipo de sección con [id], si existe. */
     fun sectionType(id: BimSectionTypeId): BimSectionType? = sectionTypeStore[id]
@@ -743,10 +751,12 @@ class BimDocument internal constructor(
         elements: Map<BimBuildingId, BimBuildingElement> = elementStore,
         sectionTypes: Map<BimSectionTypeId, BimSectionType> = sectionTypeStore,
         partTypes: Map<BimPartTypeId, BimPartType> = partTypeStore,
-        site: BimSite = this.site
+        site: BimSite = this.site,
+        objectDefinitions: Map<String, BimObjectDefinition> = objectDefinitionStore
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles, slabs, slabTypes, elements, sectionTypes, partTypes, site
+        wallTypes, materials, openingStyles, slabs, slabTypes, elements, sectionTypes, partTypes, site,
+        objectDefinitions
     )
 
     internal fun nextRevision(): Long {
@@ -783,7 +793,8 @@ class BimDocument internal constructor(
             elements: List<BimBuildingElement> = emptyList(),
             sectionTypes: List<BimSectionType> = emptyList(),
             partTypes: List<BimPartType> = emptyList(),
-            site: BimSite = BimSite()
+            site: BimSite = BimSite(),
+            objectDefinitions: List<BimObjectDefinition> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -810,7 +821,8 @@ class BimDocument internal constructor(
                 uniqueMap(elements, { it.id }, "elemento"),
                 uniqueMap(sectionTypes, { it.id }, "tipo de sección"),
                 uniqueMap(partTypes, { it.id }, "tipo de elemento"),
-                site
+                site,
+                uniqueMap(objectDefinitions, { it.id }, "objeto de la biblioteca")
             )
         }
 
@@ -1161,6 +1173,14 @@ object BimDocumentValidator {
             }
         }
 
+        for (definition in document.objectDefinitionStore.values.sortedBy { it.id }) {
+            BimObjects.problem(definition)?.let { error("OBJECT_DEFINITION_INVALID", it, definition.id) }
+        }
+        for (placed in document.elementStore.values.filterIsInstance<BimObject>()) {
+            if (document.objectDefinitionStore[placed.definition.id] != placed.definition) {
+                error("OBJECT_DEFINITION_MISSING", "El objeto no coincide con su definición.", placed.id.value)
+            }
+        }
         for (type in document.sectionTypeStore.values.sortedBy { it.id.value }) {
             val id = type.id.value
             if (type.name.isBlank()) error("SECTION_TYPE_NAME_EMPTY", "El tipo necesita un nombre.", id)
@@ -1296,6 +1316,9 @@ object BimDocumentValidator {
                     element.wallGapMm in 0.0..200.0 && element.heightMm > element.bottomGapMm + 2 * element.railMm &&
                     if (element.stairId == null) element.location.distanceTo(element.end) >= 100.0
                     else (document.elementStore[element.stairId] as? BimStair)?.levelId == element.levelId
+                is BimObject -> element.rotationDeg.isFinite() && element.elevationMm.isFinite() &&
+                    element.elevationMm in -BimObjects.MAX_MM..BimObjects.MAX_MM &&
+                    BimObjects.problem(element.definition, element.widthMm, element.depthMm, element.heightMm) == null
                 is BimCeiling -> (element.heightMm == null || element.heightMm in 1500.0..6000.0) &&
                     element.boardMm in 6.0..40.0 && element.trapdoors.size <= 10 &&
                     (element.outline.isEmpty() || element.outline.size >= 3) &&
