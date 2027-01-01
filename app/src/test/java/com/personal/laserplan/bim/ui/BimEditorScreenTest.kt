@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.bim.presentation.setOpeningType
 import com.personal.laserplan.geometry.bim.BimTag
 import com.personal.laserplan.geometry.bim.BimTags
 import com.personal.laserplan.bim.presentation.setTagCode
@@ -481,7 +483,8 @@ class BimEditorScreenTest {
             viewModel.setTool(BimEditorTool.WALL)
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
-            viewModel.setTool(BimEditorTool.DOOR)
+            viewModel.setOpeningType(BimOpeningType.DOOR)
+            viewModel.setTool(BimEditorTool.OPENING)
             viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
             viewModel.setTool(BimEditorTool.TAG)
             viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
