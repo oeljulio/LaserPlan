@@ -118,7 +118,7 @@ internal fun BimEditorViewModel.syncOpenView() {
             is BimDraftingText -> !view.showsNote(item.id.value, owned) ||
                 BimPrintCategory.TEXTS in view.hiddenCategories
             is BimTag -> !view.showsNote(item.id.value, owned) ||
-                BimPrintCategory.TEXTS in view.hiddenCategories || item.targetId in hidden
+                BimPrintCategory.TEXTS in view.hiddenCategories || !view.tags || item.targetId in hidden
             else -> false
         }
     }.map { it.id.value }.toSet()

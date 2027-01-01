@@ -335,6 +335,8 @@ data class BimEditorUiState(
     /** Etiqueta que se está colocando o cambiando, y si las nuevas llevan línea. */
     val tagPending: BimTag? = null,
     val tagLeader: Boolean = false,
+    /** La etiqueta se cogió con Seleccionar, y a Seleccionar se vuelve. */
+    val tagFromSelect: Boolean = false,
     /** Ajustes de la herramienta Cota. */
     val cotaReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     val cotaCenters: Boolean = false,
@@ -576,6 +578,7 @@ class BimEditorViewModel(
             cotaElement = emptyList(),
             previewCotas = emptyList(),
             tagPending = null,
+            tagFromSelect = false,
             selectedDimensionId = null,
             movingDimension = false,
             selectedTextId = null,
@@ -684,6 +687,12 @@ class BimEditorViewModel(
             val moving = selectedDimension()
             if (state.movingDimension && moving != null) {
                 moveDimension(moving, point)
+                return
+            }
+            if (tagAt(point, hitToleranceMm) != null) {
+                setTool(BimEditorTool.TAG)
+                placeTag(point, hitToleranceMm)
+                state = state.copy(tagFromSelect = true)
                 return
             }
             val dimension = dimensionAt(point, hitToleranceMm)

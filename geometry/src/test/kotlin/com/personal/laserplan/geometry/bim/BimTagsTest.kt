@@ -74,4 +74,19 @@ class BimTagsTest {
         // Sin etiquetas el archivo no cambia de versión.
         assertTrue(!BimNativeCodec.encode(document).contains("\"schemaVersion\":" + BimNativeCodec.TAGS_SCHEMA_VERSION))
     }
+
+    @Test
+    fun laLaminaSoloLlevaLasEtiquetasPuestas() {
+        val document = wall()
+        val level = document.levels().single().id
+        fun circles(model: BimDocument, tags: Boolean): Int {
+            val projection = (BimPlanProjector.project(model, level) as BimProjectionOutcome.Success).projection
+            return BimPlanSheetBuilder.build(model, projection, BimPlanSettings(tags = tags), 1200.0, "Obra")
+                .items.filterIsInstance<BimSheetArc>().count { it.sweepDegrees == 360.0 }
+        }
+        val tagged = run(document, BimCommand.PutDrafting(draft(document)))
+        assertEquals(0, circles(document, true))
+        assertEquals(1, circles(tagged, true))
+        assertEquals(0, circles(tagged, false))
+    }
 }

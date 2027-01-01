@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.deleteTag
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.bim.presentation.setOpeningType
 import com.personal.laserplan.geometry.bim.BimTag
@@ -505,6 +506,13 @@ class BimEditorScreenTest {
             assertEquals(true, tags().single().leader)
             viewModel.tagAll()
             assertEquals(1, tags().size)
+            // Con Seleccionar se toca la etiqueta, se borra y se vuelve a Seleccionar.
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.onCanvasTap(BimTags.position(viewModel.state.document, tags().single())!!)
+            assertEquals(BimEditorTool.TAG, viewModel.state.activeTool)
+            viewModel.deleteTag()
+            assertEquals(0, tags().size)
+            assertEquals(BimEditorTool.SELECT, viewModel.state.activeTool)
         }
     }
 

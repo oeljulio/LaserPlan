@@ -1,7 +1,6 @@
 package com.personal.laserplan.bim.ui
 
-import com.personal.laserplan.geometry.bim.BimTag
-import com.personal.laserplan.geometry.bim.BimTagTarget
+import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.deleteSelectedSpace
 import com.personal.laserplan.bim.presentation.selectSpace
 import com.personal.laserplan.bim.presentation.setRoomName
@@ -85,10 +84,6 @@ internal fun DrawScope.drawRooms(
         .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
     val labelled = HashSet<BimRoomFace>()
     val placed = ArrayList<Rect>()
-    // Un recinto con etiqueta propia se rotula donde ella diga.
-    val moved = state.document.draftingItems().filterIsInstance<BimTag>()
-        .filter { it.target == BimTagTarget.ROOM && it.id.value !in state.ownedDrafting }
-        .map { it.targetId }.toSet() + listOfNotNull(state.tagPending?.takeIf { it.target == BimTagTarget.ROOM }?.targetId)
     state.document.spaces().filter { it.levelId == state.activeLevelId }.forEach { room ->
         val location = room.location ?: return@forEach
         val face = BimRoomGeometry.faceAt(faces, location)
@@ -105,7 +100,6 @@ internal fun DrawScope.drawRooms(
             }
             drawPath(path, highlight.copy(alpha = 0.2f))
         }
-        if (room.id.value in moved && face != null) return@forEach
         // Dos recintos en la misma zona (al quitar un muro) no se rotulan encima.
         val shared = face != null && !labelled.add(face)
         val detail = when {
@@ -113,6 +107,9 @@ internal fun DrawScope.drawRooms(
             shared -> "zona compartida"
             else -> squareMeters(face.areaMm2)
         }
+        // Sin etiquetas propias la planta va limpia: solo con Recinto se ven los nombres, para
+        // saber cuáles hay; un recinto roto se avisa siempre.
+        if (face != null && !shared && state.activeTool != BimEditorTool.ROOM) return@forEach
         val layout = measurer.measure(
             room.name + "\n" + detail,
             TextStyle(color = if (face == null || shared) warning else ink, fontSize = 12.sp, textAlign = TextAlign.Center)

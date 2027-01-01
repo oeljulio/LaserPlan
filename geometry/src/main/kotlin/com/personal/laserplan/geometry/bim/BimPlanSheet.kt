@@ -19,7 +19,7 @@ data class BimPlanSettings(
     val scale: Int = 100,
     /** Muros cortados con trama por capas; si no, con relleno sólido. */
     val hatched: Boolean = true,
-    /** Etiquetas de puertas y ventanas. */
+    /** Muestra las etiquetas puestas en la planta. */
     val tags: Boolean = true,
     /** Cuadro de carpinterías en la lámina. */
     val schedule: Boolean = false,
@@ -218,15 +218,16 @@ object BimPlanSheetBuilder {
         }
         drawDrafting(
             drawing, document, projection, settings.scale, settings.textScales, warnings,
-            if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
-                .filter { it is BimDraftingText || it is BimTag }.map { it.id.value },
+            (if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
+                .filter { it is BimDraftingText || it is BimTag }.map { it.id.value }) +
+                // Las plantas no rotulan solas: «Etiquetas» y cada categoría ocultan las puestas a mano.
+                projection.drafting.filterIsInstance<BimTag>().filter {
+                    !settings.tags || (it.target == BimTagTarget.OPENING && !shows(BimPrintCategory.OPENINGS)) ||
+                        (it.target == BimTagTarget.ROOM && !shows(BimPrintCategory.ROOMS))
+                }.map { it.id.value },
             shows(BimPrintCategory.DIMENSIONS)
         )
         val rows = BimCarpentrySchedule.rows(document, level)
-        if (shows(BimPrintCategory.OPENINGS) && settings.tags) {
-            drawTags(drawing, document, rows, hidden + tagged(projection, BimTagTarget.OPENING), settings.scale)
-        }
-        if (shows(BimPrintCategory.ROOMS)) drawRooms(drawing, document, projection, warnings, hidden)
         if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
         val rotation = view?.rotationDegrees ?: 0.0
         val items = drawing.items.map { turn(it, rotation) }
@@ -360,29 +361,6 @@ object BimPlanSheetBuilder {
             document, levelId, drawing.items.map { turn(it, rotation) }, settings, title, warnings, view?.zone,
             titleBlock, table, rotation, kind.label
         ).copy(rotationDegrees = rotation, loose = drawing.loose)
-    }
-
-    /** Marca en un círculo, al lado del hueco contrario a la apertura. */
-    private fun drawTags(
-        drawing: Drawing, document: BimDocument, rows: List<BimCarpentryRow>, hidden: Set<String>, scale: Int
-    ) {
-        val marks = rows.flatMap { row -> row.openings.map { it to row.mark } }.toMap()
-        document.openings().sortedBy { it.id.value }.forEach { opening ->
-            val mark = marks[opening.id] ?: return@forEach
-            if (opening.id.value in hidden || opening.hostWallId.value in hidden) return@forEach
-            val wall = document.wall(opening.hostWallId) ?: return@forEach
-            val a = document.node(wall.startNodeId)?.position ?: return@forEach
-            val b = document.node(wall.endNodeId)?.position ?: return@forEach
-            val length = a.distanceTo(b)
-            val ux = (b.xMm - a.xMm) / length
-            val uy = (b.yMm - a.yMm) / length
-            val along = opening.offsetFromStartMm + opening.widthMm / 2.0
-            val side = if (opening.opensRight) 1.0 else -1.0
-            val out = side * (wall.thicknessMm / 2.0 + 5.0 * scale)
-            val centre = BimPoint2(a.xMm + ux * along - uy * out, a.yMm + uy * along + ux * out)
-            drawing.add(BimSheetArc(centre, TAG_RADIUS_MM * scale, 0.0, 360.0, PEN_FINE))
-            drawing.add(BimSheetText(centre, mark, 2.5, true, dropMm = 0.9))
-        }
     }
 
     private fun columnTable(rows: List<BimColumnRow>) = fitted(
@@ -796,11 +774,6 @@ object BimPlanSheetBuilder {
         )
     }
 
-    /** Elementos de la planta que ya llevan etiqueta de la clase [target]. */
-    private fun tagged(projection: BimPlanProjection, target: BimTagTarget): Set<String> =
-        projection.drafting.filterIsInstance<BimTag>()
-            .filter { it.target == target && it.levelId == projection.levelId }.map { it.targetId }.toSet()
-
     /** Una etiqueta con su recuadro y, si la lleva, la línea hasta el elemento. */
     private fun drawTag(
         drawing: Drawing, document: BimDocument, projection: BimPlanProjection, tag: BimTag, scale: Double
@@ -845,34 +818,6 @@ object BimPlanSheetBuilder {
             drawing.add(BimSheetText(at, lines.first(), 3.5, true))
             lines.getOrNull(1)?.let { drawing.add(BimSheetText(at, "\n$it", 2.8, true)) }
         } else drawing.add(BimSheetText(at, lines.first(), 2.5, true, dropMm = 0.9))
-    }
-
-    private fun drawRooms(
-        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, warnings: MutableList<String>,
-        hidden: Set<String>
-    ) {
-        val moved = tagged(projection, BimTagTarget.ROOM)
-        val rooms = document.spaces().filter {
-            it.levelId == projection.levelId && it.location != null && it.id.value !in hidden && it.id.value !in moved
-        }
-        if (rooms.isEmpty()) return
-        val faces = BimRoomGeometry.faces(
-            projection.wallRegions, projection.drafting.filterIsInstance<BimRoomSeparator>()
-        )
-        val labelled = HashSet<BimRoomFace>()
-        rooms.sortedBy { it.name.lowercase() }.forEach { room ->
-            val face = BimRoomGeometry.faceAt(faces, room.location!!)
-            if (face == null) {
-                warnings += "«" + room.name + "» está sin cerrar y no se imprime."
-            } else if (!labelled.add(face)) {
-                warnings += "«" + room.name + "» comparte zona con otro recinto y no se imprime."
-            } else {
-                val area = String.format(Locale.US, "%.2f", face.areaMm2 / 1e6).replace('.', ',') + " m²"
-                drawing.add(BimSheetText(face.interiorPoint, room.name, 3.5, true))
-                // La segunda línea se separa en papel al maquetar.
-                drawing.add(BimSheetText(face.interiorPoint, "\n$area", 2.8, true))
-            }
-        }
     }
 
     /** Pasa los dibujos de mm de modelo a mm de papel, centrados, y añade marco y rótulo. */

@@ -142,10 +142,10 @@ internal fun BimTagOptions(state: BimEditorUiState, viewModel: BimEditorViewMode
             TextButton(onClick = viewModel::deleteTag) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
         }
     }
-    if (pending != null && pending.target != BimTagTarget.ROOM) {
+    if (pending != null) {
         OutlinedTextField(
             pending.code, viewModel::setTagCode, singleLine = true, modifier = Modifier.width(220.dp).testTag("tag-code"),
-            label = { Text("Código (automático: " + BimTags.automaticCode(state.document, pending) + ")") }
+            label = { Text("Texto (automático: " + BimTags.automaticCode(state.document, pending) + ")") }
         )
     }
 }

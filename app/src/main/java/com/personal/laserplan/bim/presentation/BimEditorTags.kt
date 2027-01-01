@@ -23,6 +23,11 @@ internal fun BimEditorViewModel.tagTargetAt(point: BimPoint2, toleranceMm: Doubl
     }?.let { BimTagTarget.ROOM to it.id.value }
 }
 
+/** La etiqueta puesta que hay bajo el dedo. */
+internal fun BimEditorViewModel.tagAt(point: BimPoint2, toleranceMm: Double): BimTag? = state.shownTags()
+    .mapNotNull { tag -> BimTags.position(state.document, tag)?.let { tag to it.distanceTo(point) } }
+    .filter { it.second <= maxOf(toleranceMm, 1.0) }.minByOrNull { it.second }?.first
+
 /**
  * Primer toque: elige el elemento o coge una etiqueta puesta. Segundo: la deja donde se
  * suelta el dedo.
@@ -33,9 +38,7 @@ internal fun BimEditorViewModel.placeTag(point: BimPoint2, toleranceMm: Double) 
             commitTag(BimTags.moved(state.document, pending, point))
             return
         }
-        val touched = state.shownTags()
-            .mapNotNull { tag -> BimTags.position(state.document, tag)?.let { tag to it.distanceTo(point) } }
-            .filter { it.second <= maxOf(toleranceMm, 1.0) }.minByOrNull { it.second }?.first
+        val touched = tagAt(point, toleranceMm)
         val target = touched?.let { it.target to it.targetId } ?: tagTargetAt(point, toleranceMm)
         if (target == null) {
             state = state.copy(message = "Toca una puerta, ventana, pilar o recinto.")
@@ -56,10 +59,13 @@ internal fun BimEditorViewModel.placeTag(point: BimPoint2, toleranceMm: Double) 
 }
 
 private fun BimEditorViewModel.commitTag(tag: BimTag) {
+    val back = state.tagFromSelect
     state = state.copy(tagPending = null, previewPoint = null)
     // Sin cambios no hay nada que anotar ni que deshacer.
-    if (state.document.draftingItems().any { it == tag }) return
-    runWallCommand(BimCommand.PutDrafting(tag), "Etiqueta puesta.")
+    if (state.document.draftingItems().none { it == tag }) {
+        runWallCommand(BimCommand.PutDrafting(tag), "Etiqueta puesta.")
+    }
+    if (back) setTool(BimEditorTool.SELECT)
 }
 
 /** «Listo»: deja la etiqueta donde está. */
@@ -78,10 +84,12 @@ fun BimEditorViewModel.setTagLeader(leader: Boolean) {
 /** Borra la etiqueta cogida, o la abandona si aún no estaba puesta. */
 fun BimEditorViewModel.deleteTag() {
     val pending = state.tagPending ?: return
+    val back = state.tagFromSelect
     state = state.copy(tagPending = null, previewPoint = null)
     if (state.document.draftingItems().any { it.id == pending.id }) {
         runWallCommand(BimCommand.RemoveDrafting(pending.id), "Etiqueta borrada.")
     }
+    if (back) setTool(BimEditorTool.SELECT)
 }
 
 /** «Todas»: etiqueta de una vez lo que en la planta no tiene etiqueta. */
