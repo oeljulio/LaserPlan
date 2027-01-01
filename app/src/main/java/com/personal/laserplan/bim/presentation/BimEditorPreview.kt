@@ -27,7 +27,8 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     if (point == null || state.storageError != null || state.migrationRequired) {
         state = state.copy(
             previewPoint = null, snapCandidate = null, previewGhost = null, previewRing = null,
-            previewNote = null, openingPreview = null, previewCota = null, previewReference = null
+            previewNote = null, openingPreview = null, previewCota = null, previewReference = null,
+            previewCotas = emptyList()
         )
         return
     }
@@ -37,6 +38,7 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     var note: String? = null
     var cota: BimDimensionLine? = null
     var reference: BimDimensionAnchor? = null
+    var chain = emptyList<BimDimensionLine>()
     try {
         when (tool) {
             BimEditorTool.OPENING -> {
@@ -121,42 +123,43 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                 at = nearestNode(point, toleranceMm)
                 note = if (at != point) "En la esquina" else null
             }
-            BimEditorTool.DIMENSION -> if (state.cotaWholeWall && state.cotaReference != null) {
-                note = if (wallAt(point, toleranceMm) == null) "Apunta a un muro" else "Acotar este muro"
-            } else if (state.cotaPending != null) {
+            BimEditorTool.DIMENSION -> if (state.cotaPending != null) {
                 val pending = state.cotaPending!!
                 cota = pending.copy(offsetMm = BimDimensions.offsetThrough(
                     pending, pending.from.point, pending.to.point, point
                 ))
                 note = "Coloca la línea"
-            } else {
-                val anchor = BimDimensions.snap(
-                    state.document, state.activeLevelId, state.cotaReference, point,
-                    maxOf(toleranceMm, 1.0), inRoom()
-                )
-                val end = anchor ?: if (state.cotaReference == null) {
-                    BimDimensionAnchor(BimAnchorKind.FREE, null, 0, point)
-                } else null
-                if (anchor != null) at = anchor.point
-                if (anchor?.kind?.isLine == true) reference = anchor
-                val start = state.cotaStart
-                var skew = false
-                val perpendicular = start?.kind?.isLine == true || end?.kind?.isLine == true
-                if (start != null && end != null) {
-                    val line = newDimension(start, end, state.cotaThrough)
-                    val layout = BimDimensions.layout(state.document, line)
-                    skew = layout.broken
-                    if (!skew && layout.valueMm >= 1.0) {
-                        cota = line
-                        at = if (end.kind.isLine) layout.to else end.point
+            } else if (state.cotaElement.isNotEmpty()) {
+                chain = cotaLinesThrough(state.cotaElement, point)
+                note = "Suelta para fijar la línea"
+            } else when (val target = cotaTarget(point, toleranceMm)) {
+                null -> note = "Apunta a un muro, hueco o pilar"
+                is BimCotaTarget.Wall -> note = "Acotar este muro"
+                is BimCotaTarget.Opening -> note = "Acotar este hueco"
+                is BimCotaTarget.Column -> note = "Acotar este pilar"
+                is BimCotaTarget.Point -> {
+                    val end = target.anchor
+                    val free = end.kind == BimAnchorKind.FREE
+                    if (!free) at = end.point
+                    if (end.kind.isLine) reference = end
+                    val start = state.cotaStart
+                    var skew = false
+                    if (start != null) {
+                        val line = newDimension(start, end, state.cotaThrough)
+                        val layout = BimDimensions.layout(state.document, line)
+                        skew = layout.broken
+                        if (!skew && layout.valueMm >= 1.0) {
+                            cota = line
+                            at = if (end.kind.isLine) layout.to else end.point
+                        }
                     }
-                }
-                note = when {
-                    skew -> "Las líneas no son paralelas"
-                    cota != null && perpendicular -> "A escuadra"
-                    anchor == null -> if (state.cotaReference != null) "Acércate a una esquina o línea" else "Punto libre"
-                    anchor.kind.isLine -> "Línea"
-                    else -> "Punto de cota"
+                    note = when {
+                        skew -> "Las líneas no son paralelas"
+                        cota != null && (start?.kind?.isLine == true || end.kind.isLine) -> "A escuadra"
+                        free -> "Punto libre"
+                        end.kind.isLine -> "Línea"
+                        else -> "Punto de cota"
+                    }
                 }
             }
             else -> Unit
@@ -169,7 +172,7 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     }
     state = state.copy(
         previewPoint = at, previewGhost = ghost, previewRing = ring, previewNote = note,
-        previewCota = cota, previewReference = reference
+        previewCota = cota, previewReference = reference, previewCotas = chain
     )
 }
 

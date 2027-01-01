@@ -897,7 +897,7 @@ fun BimEditorScreen(
                     val target = state.viewport.modelToScreen(shown, size.width.toDouble(), size.height.toDouble())
                     drawAimAndLoupe(finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor) {
                         scene()
-                        state.dimensionPreview()?.let {
+                        state.dimensionPreviews().forEach {
                             drawDimensionLine(state, it, primaryColor, measurer, labelStyle)
                         }
                     }

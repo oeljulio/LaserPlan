@@ -19,7 +19,7 @@ import com.personal.laserplan.bim.presentation.setCropBox
 import com.personal.laserplan.bim.presentation.changeView
 import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaReference
-import com.personal.laserplan.bim.presentation.setCotaWholeWall
+import com.personal.laserplan.bim.presentation.setCotaByPoints
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -407,8 +407,8 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
             viewModel.setTool(BimEditorTool.DIMENSION)
+            viewModel.setCotaByPoints(true)
             viewModel.setCotaReference(BimDimensionReference.AXIS)
-            viewModel.setCotaWholeWall(false)
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
             // Falta colocar la línea: hasta el tercer toque no hay cota.
@@ -420,6 +420,51 @@ class BimEditorScreenTest {
             viewModel.selectDimension(line.id)
         }
         composeRule.onNodeWithTag("dimension-value").assertIsDisplayed()
+    }
+
+    @Test
+    fun anElementDimensionIsPlacedWhereTheFingerIsReleased() {
+        lateinit var viewModel: BimEditorViewModel
+        fun lines() = viewModel.state.document.draftingItems().filterIsInstance<BimDimensionLine>()
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setTool(BimEditorTool.DIMENSION)
+            // Elemento es lo predeterminado y no hace falta acertar dentro del muro.
+            viewModel.onCanvasTap(BimPoint2(1500.0, 200.0))
+            assertEquals(0, lines().size)
+            assertEquals(1, viewModel.state.cotaElement.size)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 900.0))
+            assertEquals(900.0, Math.abs(lines().single().offsetMm), 150.0)
+            // Tocarlo otra vez no repite la cota.
+            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            assertEquals(1, lines().size)
+            assertEquals(0, viewModel.state.cotaElement.size)
+        }
+    }
+
+    @Test
+    fun pointsCanBeDimensionedOnAWallAlreadyDimensionedAndEndWithListo() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setTool(BimEditorTool.DIMENSION)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(1500.0, 900.0))
+            viewModel.setCotaByPoints(true)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(0.0, 2000.0))
+        }
+        composeRule.onNodeWithTag("cota-done").performClick()
+        composeRule.runOnIdle {
+            assertEquals(2, viewModel.state.document.draftingItems().size)
+            assertEquals(null, viewModel.state.cotaStart)
+        }
     }
 
     @Test

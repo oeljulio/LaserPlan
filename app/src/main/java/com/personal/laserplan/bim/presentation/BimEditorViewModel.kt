@@ -326,9 +326,13 @@ data class BimEditorUiState(
     val cornerSnapEnabled: Boolean = true,
     /** Aviso de la esquina en L que se va a crear. */
     val cornerHint: String? = null,
-    /** Ajustes de la herramienta Cota; sin referencia, de punto a punto. */
-    val cotaReference: BimDimensionReference? = BimDimensionReference.INTERIOR,
-    val cotaWholeWall: Boolean = false,
+    /** Cota por puntos; si no, se toca un elemento entero. Al abrir la herramienta, elemento. */
+    val cotaByPoints: Boolean = false,
+    /** Cotas de un elemento a falta de colocar su línea, y cómo quedarían donde está el dedo. */
+    val cotaElement: List<BimDimensionLine> = emptyList(),
+    val previewCotas: List<BimDimensionLine> = emptyList(),
+    /** Ajustes de la herramienta Cota. */
+    val cotaReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     val cotaCenters: Boolean = false,
     val cotaOrientation: BimDimensionOrientation = BimDimensionOrientation.ALIGNED,
     /** Primer punto de la siguiente cota y paso de la línea en una cadena. */
@@ -528,8 +532,7 @@ class BimEditorViewModel(
                 chainWalls = saved.chainWalls ?: true,
                 cotaReference = saved.cota?.split(':')?.getOrNull(0)?.let { name ->
                     BimDimensionReference.values().firstOrNull { it.name == name }
-                } ?: if (saved.cota?.startsWith("POINTS") == true) null else BimDimensionReference.INTERIOR,
-                cotaWholeWall = saved.cota?.split(':')?.getOrNull(1) == "true",
+                } ?: BimDimensionReference.INTERIOR,
                 cotaCenters = saved.cota?.split(':')?.getOrNull(2) == "true",
                 cotaOrientation = BimDimensionOrientation.values()
                     .firstOrNull { it.name == saved.cota?.split(':')?.getOrNull(3) }
@@ -565,6 +568,9 @@ class BimEditorViewModel(
             cotaStart = null,
             cotaThrough = null,
             cotaPending = null,
+            cotaByPoints = false,
+            cotaElement = emptyList(),
+            previewCotas = emptyList(),
             selectedDimensionId = null,
             movingDimension = false,
             selectedTextId = null,
@@ -610,8 +616,7 @@ class BimEditorViewModel(
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
-                BimEditorTool.DIMENSION -> if (state.cotaWholeWall) "Toca un muro para acotarlo entero."
-                    else "Toca el primer punto de la cota."
+                BimEditorTool.DIMENSION -> "Toca un muro, un hueco o un pilar."
                 BimEditorTool.SELECT -> "Toca un muro, un hueco o un recinto para seleccionarlo."
             }
         )
@@ -1173,7 +1178,7 @@ class BimEditorViewModel(
                 state.cornerSnapEnabled,
                 state.dimensionReference.name,
                 state.run {
-                    "${cotaReference?.name ?: "POINTS"}:$cotaWholeWall:$cotaCenters:${cotaOrientation.name}"
+                    "${cotaReference.name}:false:$cotaCenters:${cotaOrientation.name}"
                 },
                 BimPrintView.encode(state.printViews),
                 state.printViewIndex,

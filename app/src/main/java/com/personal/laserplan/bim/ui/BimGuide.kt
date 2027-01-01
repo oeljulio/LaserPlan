@@ -44,7 +44,8 @@ internal fun toolGuide(state: BimEditorUiState): String? = when (state.activeToo
     BimEditorTool.STAIR -> "Suelta dentro del recuadro de la escalera"
     BimEditorTool.HOLE -> "Suelta donde va el hueco del forjado"
     BimEditorTool.DIMENSION -> when {
-        state.cotaWholeWall && state.cotaReference != null -> "Suelta sobre el muro que quieres acotar"
+        state.cotaElement.isNotEmpty() -> "2 · Arrastra la línea y suelta donde la quieras"
+        !state.cotaByPoints -> "1 · Suelta sobre un muro, hueco o pilar"
         state.cotaPending != null -> "3 · Suelta donde va la línea de cota"
         state.cotaStart == null -> "1 · Primer punto de la cota"
         else -> "2 · Siguiente punto (repite uno para terminar)"

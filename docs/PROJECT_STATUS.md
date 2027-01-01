@@ -24,6 +24,19 @@ Limitaciones: Medio y Alto aún se ven igual (entrega 2); alzados solo de consul
 en cubiertas solo se eligen las del nivel más alto con cubierta; la cimentación solo se puede poner en
 la planta más baja; las vistas 3D todavía no van a láminas.
 
+## Cotas, entrega 1 (en `main`; probada y aprobada el 2027-01-01)
+
+CI `53201487040` (#722) correcta sobre `1110907`: pruebas, lint y APK Debug con la firma de siempre.
+
+- Dos botones, «Elemento» (predeterminado) y «Puntos». Adivinar cuál se quería por el sitio tocado no
+  funcionó con el dedo (probado por el usuario el 2027-01-01).
+- Elemento: tocar un muro lo acota entero con sus huecos; un hueco, su anchura y lo que hay a cada lado;
+  un pilar, su posición a los ejes o, sin ellos, a los muros. No repite cotas ya puestas.
+- Puntos: dos puntos o líneas y la línea de cota; se encadenan y «Listo» termina.
+- La línea de cota sigue al dedo y se fija al soltar, en los dos modos; «Listo» la deja donde salió.
+- Mismo formato de proyecto.
+- Falta: el resto de cotas (entre muros con un toque, forjado, cubierta, escalera) y acotar en alzados.
+
 ## Rango «Desde, Corte, Hasta», cubiertas y menús (en `main`; aprobado el 2027-01-01)
 
 CI `53191164348` (#718) correcta sobre `bc9ec0f`: pruebas, lint y APK Debug con la firma de siempre.

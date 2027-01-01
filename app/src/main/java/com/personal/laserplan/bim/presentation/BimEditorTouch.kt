@@ -108,6 +108,7 @@ fun BimEditorViewModel.setMoveDistance(distanceMm: Double) {
 fun BimEditorViewModel.twoFingerTap() {
     if (!state.twoFingerUndo) return
     val started = state.pendingWallStart != null || state.beamStart != null || state.cotaStart != null ||
+        state.cotaElement.isNotEmpty() ||
         state.separatorStart != null || state.pendingStart != null || state.pendingConnection != null ||
         state.divertPipe != null || state.trapdoorCeiling != null
     if (started) {
