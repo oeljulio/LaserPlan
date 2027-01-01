@@ -45,7 +45,7 @@ class BimSheetsTest {
                 view.copy(
                     zone = BimPrintZone(-1.0, -2.0, 3.0, 4.0), rotationDegrees = 12.5,
                     hiddenCategories = setOf(BimPrintCategory.ROOMS), hiddenIds = setOf("m1"), tags = false,
-                    detail = BimViewDetail.MEDIUM, draftingIds = setOf("c1"), hiddenTypes = setOf("wall|200.0"),
+                    walls = BimWallDrawing.LAYERS, draftingIds = setOf("c1"), hiddenTypes = setOf("wall|200.0"),
                     hiddenModel = setOf(BimVisibilityCategory.ROOFS)
                 ),
                 false, "v2"

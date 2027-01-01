@@ -1,6 +1,10 @@
 package com.personal.laserplan.bim.ui
 
 import com.personal.laserplan.bim.presentation.setOpeningType
+import com.personal.laserplan.geometry.bim.BimViewKind
+import com.personal.laserplan.geometry.bim.BimRoofView
+import com.personal.laserplan.geometry.bim.BimProjectedDrawing
+import com.personal.laserplan.geometry.bim.BimPlanSheetBuilder
 import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 import com.personal.laserplan.bim.presentation.endGroup
 import com.personal.laserplan.bim.presentation.draggedDistanceMm
@@ -204,6 +208,12 @@ fun BimEditorScreen(
     /** Una región se dibuja cortada si alguno de sus muros cruza el plano. */
     var cutDialog by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
+    var viewsOpen by rememberSaveable { mutableStateOf(false) }
+    val general3d = {
+        viewModel.closeView()
+        viewModel.closeSpatialView()
+        view3d = true
+    }
     var split by rememberSaveable { mutableStateOf(false) }
     var timings3d by rememberSaveable { mutableStateOf(false) }
     // Se conservan al pasar de 2D a 3D y al revés.
@@ -225,6 +235,8 @@ fun BimEditorScreen(
     val textMeasurer = rememberTextMeasurer()
     val errorColor = MaterialTheme.colorScheme.error
     val inkColor = MaterialTheme.colorScheme.onSurface
+
+    if (viewsOpen) BimViewsDialog(viewModel, general3d) { viewsOpen = false }
 
     // Declarado antes que los demás: Atrás deja primero la herramienta y después la vista.
     BackHandler(enabled = state.openView != null) { viewModel.closeView() }
@@ -320,7 +332,7 @@ fun BimEditorScreen(
             val openView = viewModel.openDrawingView()
             Box(Modifier.weight(1f)) {
                 if (openView == null) projectBar(state.document.level(state.activeLevelId)?.name) { close ->
-                    BimLevelMenu(state, viewModel, close)
+                    BimLevelMenu(state, viewModel, close) { close(); viewsOpen = true }
                 }
                 else Text("Vista: ${openView.name}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
@@ -516,6 +528,10 @@ fun BimEditorScreen(
             } else {
             val planState = rememberPlanView(state, plans)
             val planView = planState.view
+            val shownView = viewModel.openDrawingView()
+            val viewScreen = rememberViewScreen(state, shownView, state.cutHeightMm)
+            val roofScreen = viewScreen?.takeIf { it.view.kind == BimViewKind.ROOF }
+            val symbols = viewScreen?.takeIf { it.view.isSymbolic }
             (planState.error
                 ?: LAYERS_FAILED.takeIf { planView?.layersFailed == true }
                 ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
@@ -639,12 +655,17 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
-                planView?.let {
+                if (roofScreen != null) {
+                    roofScreen.roofs?.let {
+                        drawPlanBelow(state, it, surfaceColor, primaryColor, BimRoofView.floorMm(state.document))
+                    }
+                } else if (symbols == null) planView?.let {
                     drawPlanBelow(state, it, surfaceColor, primaryColor)
                     drawPlanFoundation(state, it)
                 }
                 drawParcel(state, textMeasurer)
-                drawGrid(state, textMeasurer)
+                // Los símbolos de plano ya llevan sus ejes.
+                if (viewScreen == null) drawGrid(state, textMeasurer)
                 drawSectionMarks(state, viewModel.sheets.views, textMeasurer)
                 state.beamStart?.let {
                     val at = camera.modelToScreen(it, width, height)
@@ -692,28 +713,48 @@ fun BimEditorScreen(
 
                 val selectedSegments = state.selectedWallId?.takeIf { state.document.wall(it) != null }
                     ?.let { BimWallRuns.of(state.document, it).wallIds.map { id -> id.value }.toSet() }.orEmpty()
-                planView?.let { drawPlanCut(state, it, surfaceColor, primaryColor, selectedSegments) }
+                if (viewScreen == null) {
+                    planView?.let { drawPlanCut(state, it, surfaceColor, primaryColor, selectedSegments) }
+                    // En el modelo, la puerta enseña hacia dónde abre al elegirla.
+                    state.selectedOpeningId?.let(state.document::opening)?.let { chosen ->
+                        drawSheetItems(
+                            state, BimProjectedDrawing.onPaper(BimPlanSheetBuilder.swing(state.document, chosen), 1.0), 1.0
+                        )
+                    }
+                } else {
+                    drawSheetItems(state, viewScreen.items, viewScreen.view.scale.toDouble())
+                    (if (symbols != null) planView else roofScreen?.roofs)?.let {
+                        drawPlanSelection(state, it, primaryColor, selectedSegments)
+                    }
+                }
 
-                projection?.spaces?.forEach { space ->
+                if (viewScreen == null) projection?.spaces?.forEach { space ->
                     val path = Path().apply { addModelRing(this, camera, space.boundary, width, height) }
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
                 }
 
-                state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
+                state.openingPreview?.let {
+                    drawOpening(state, it, surfaceColor, primaryColor)
+                    drawSheetItems(
+                        state, BimProjectedDrawing.onPaper(BimPlanSheetBuilder.swing(state.document, it), 1.0), 1.0
+                    )
+                }
                 drawElementDrag(state, primaryColor)
                 drawOutlines(state, viewModel, textMeasurer, primaryColor)
                 state.separatorStart?.let {
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                 }
-                if (viewModel.openDrawingView()?.hiddenCategories?.contains(BimPrintCategory.ROOMS) != true) {
+                if (viewScreen == null &&
+                    viewModel.openDrawingView()?.hiddenCategories?.contains(BimPrintCategory.ROOMS) != true
+                ) {
                     drawRooms(state, roomFaces, textMeasurer, inkColor, primaryColor, errorColor)
                 }
 
                 val hidden = state.hiddenIds
                 val shownNodes = if (hidden.isEmpty()) null else state.document.walls()
                     .filter { it.id.value !in hidden }.flatMap { listOf(it.startNodeId, it.endNodeId) }.toSet()
-                state.document.nodes().filter {
+                if (viewScreen == null) state.document.nodes().filter {
                     it.levelId == state.activeLevelId && (shownNodes == null || it.id in shownNodes)
                 }.forEach { node ->
                     val p = camera.modelToScreen(node.position, width, height)
@@ -1167,7 +1208,8 @@ fun BimEditorScreen(
                     BimToolBar(
                         state, viewModel, aidsOpen, { aidsOpen = it }, onPlan, onSheets,
                         onSchedule = { scheduleOpen = true },
-                        onFit = { fit() }
+                        onFit = { fit() },
+                        onGeneral3D = general3d
                     )
                 }
             }

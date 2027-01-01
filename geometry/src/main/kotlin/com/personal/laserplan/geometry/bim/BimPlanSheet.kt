@@ -171,7 +171,10 @@ object BimPlanSheetBuilder {
         titleBlock: BimTitleBlock = BimTitleBlock(),
         kind: BimPlanKind = BimPlanKind.ARCHITECTURE,
         /** Cotas y textos cuyo dibujo se señala en [BimPlanSheet.loose]. */
-        free: Set<String> = emptySet()
+        free: Set<String> = emptySet(),
+        /** Dibuja el modelo proyectado en vez de los símbolos de plano. */
+        projected: Boolean = false,
+        scene: BimScene? = null
     ): BimPlanSheet {
         require(settings.scale > 0) { "La escala debe ser positiva." }
         val drawing = Drawing(free)
@@ -182,31 +185,37 @@ object BimPlanSheetBuilder {
         if (kind != BimPlanKind.ARCHITECTURE) {
             return structural(drawing, document, projection, settings, title, view, titleBlock, kind, warnings)
         }
-        if (shows(BimPrintCategory.WALLS)) {
-            val (shownDocument, shownProjection) = withoutWalls(document, projection, hidden)
-            drawWalls(drawing, shownDocument, shownProjection, settings, cutHeightMm)
-        }
-        if (shows(BimPrintCategory.OPENINGS)) {
-            document.openings().filter { document.wall(it.hostWallId)?.levelId == level }
-                .filter { it.id.value !in hidden && it.hostWallId.value !in hidden }
-                .sortedBy { it.id.value }
-                .forEach { drawOpening(drawing, document, it, cutHeightMm, settings.scale) }
-        }
-        // Porches y balcones: forjados con contorno propio.
-        if (shows(BimPrintCategory.WALLS)) {
-            document.slabs().filter { it.levelId == level && it.outline.isNotEmpty() && it.id.value !in hidden }.forEach {
-                drawing.path(listOf(it.outline), true, pen = PEN_PROJECTION)
+        if (projected) {
+            val floor = document.level(level)?.elevationMm ?: 0.0
+            val plan = BimPlanViewBuilder.of(document, level, cutHeightMm, scene, hidden)
+            BimProjectedDrawing.items(document, plan, floor).forEach(drawing::add)
+        } else {
+            if (shows(BimPrintCategory.WALLS)) {
+                val (shownDocument, shownProjection) = withoutWalls(document, projection, hidden)
+                drawWalls(drawing, shownDocument, shownProjection, settings, cutHeightMm)
             }
-        }
-        val roofed = drawRoofs(drawing, document, level, settings.scale, cutHeightMm, hidden)
-        BimPlanShapes.of(document, level)
-            .filter { it.id.value !in hidden && it.id !in roofed && shows(BimPrintCategory.WALLS) }
-            .forEach { shape ->
-                shape.outlines.forEach {
-                    drawing.path(listOf(it), true, fill = if (shape.filled) SOLID else null, pen = PEN_CARPENTRY)
+            if (shows(BimPrintCategory.OPENINGS)) {
+                document.openings().filter { document.wall(it.hostWallId)?.levelId == level }
+                    .filter { it.id.value !in hidden && it.hostWallId.value !in hidden }
+                    .sortedBy { it.id.value }
+                    .forEach { drawOpening(drawing, document, it, cutHeightMm, settings.scale) }
+            }
+            // Porches y balcones: forjados con contorno propio.
+            if (shows(BimPrintCategory.WALLS)) {
+                document.slabs().filter { it.levelId == level && it.outline.isNotEmpty() && it.id.value !in hidden }.forEach {
+                    drawing.path(listOf(it.outline), true, pen = PEN_PROJECTION)
                 }
-                shape.lines.forEach { (a, b) -> drawing.line(a, b, PEN_FINE) }
             }
+            val roofed = drawRoofs(drawing, document, level, settings.scale, cutHeightMm, hidden)
+            BimPlanShapes.of(document, level)
+                .filter { it.id.value !in hidden && it.id !in roofed && shows(BimPrintCategory.WALLS) }
+                .forEach { shape ->
+                    shape.outlines.forEach {
+                        drawing.path(listOf(it), true, fill = if (shape.filled) SOLID else null, pen = PEN_CARPENTRY)
+                    }
+                    shape.lines.forEach { (a, b) -> drawing.line(a, b, PEN_FINE) }
+                }
+        }
         drawDrafting(
             drawing, document, projection, settings.scale, settings.textScales, warnings,
             if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
@@ -271,8 +280,10 @@ object BimPlanSheetBuilder {
             BimPoint2(ring.sumOf { it.xMm } / ring.size, ring.sumOf { it.yMm } / ring.size)
 
         if (foundation) {
+            val founded = document.levels().filter { it.foundation != null }.sortedBy { it.elevationMm }
+            if (founded.all { BimFoundationGeometry.solids(document, it).isEmpty() }) warnings += "No hay cimentación."
+            for (level in founded) {
             val solids = BimFoundationGeometry.solids(document, level)
-            if (solids.isEmpty()) warnings += "No hay cimentación."
             solids.filter { it.part == BimFoundationPart.BEAM }
                 .forEach { drawing.path(it.rings, true, pen = PEN_CARPENTRY) }
             // Cámara ventilada: muro que la cierra, tabiques palomeros y rejillas.
@@ -296,6 +307,11 @@ object BimPlanSheetBuilder {
                 val name = solid.strip ?: column?.id?.let(data::padOf)?.name ?: data.footing(column?.footing).name
                 val ring = solid.rings.first()
                 label(BimPoint2(ring.minOf { it.xMm } + 3.0 * scale, ring.minOf { it.yMm } - 2.5 * scale), name)
+                label(
+                    BimPoint2(ring.minOf { it.xMm } + 3.0 * scale, ring.minOf { it.yMm } - 5.5 * scale),
+                    BimRoofPlan.height(solid.bottomMm)
+                )
+            }
             }
         } else {
             projection.wallRegions.forEach { region ->
@@ -644,8 +660,31 @@ object BimPlanSheetBuilder {
                 fill = if (dashed) null else WHITE, pen = PEN_CARPENTRY, dashed = dashed
             )
         }
-        if (!swinging) return
+        if (swinging) swing(document, opening).forEach(drawing::add)
+    }
 
+    /**
+     * Hojas abiertas y arcos de una puerta batiente, en mm de modelo; vacío en los demás
+     * huecos. Es el símbolo que se enseña también al colocarla o elegirla.
+     */
+    fun swing(document: BimDocument, opening: BimOpening): List<BimSheetItem> {
+        val wall = document.wall(opening.hostWallId) ?: return emptyList()
+        val start = document.node(wall.startNodeId)?.position ?: return emptyList()
+        val end = document.node(wall.endNodeId)?.position ?: return emptyList()
+        val style = opening.styleId?.let(document::openingStyle) ?: return emptyList()
+        val length = start.distanceTo(end)
+        if (length <= 0.0 || style.category != BimOpeningType.DOOR ||
+            (style.operation != BimOpeningOperation.SWING && style.operation != BimOpeningOperation.TILT_TURN)
+        ) return emptyList()
+        val ux = (end.xMm - start.xMm) / length
+        val uy = (end.yMm - start.yMm) / length
+        val from = opening.offsetFromStartMm
+        val to = from + opening.widthMm
+        fun at(station: Double, side: Double) =
+            BimPoint2(start.xMm + ux * station - uy * side, start.yMm + uy * station + ux * side)
+        fun rectangle(a: Double, b: Double, near: Double, far: Double) =
+            listOf(at(a, far), at(b, far), at(b, near), at(a, near))
+        val items = ArrayList<BimSheetItem>()
         val (outer, inner) = BimOpeningCarpentry.frameSides(style, wall)
         val side = if (opening.opensRight) minOf(outer, inner) else maxOf(outer, inner)
         val direction = if (opening.opensRight) -1.0 else 1.0
@@ -654,9 +693,9 @@ object BimPlanSheetBuilder {
             val hinge = if (atEnd) to - style.frameWidthMm else from + style.frameWidthMm
             val along = if (atEnd) -1.0 else 1.0
             val radius = style.widthMm
-            drawing.path(
+            items += BimSheetPath(
                 listOf(rectangle(hinge, hinge + along * style.leafThicknessMm, side, side + direction * radius)),
-                true, fill = WHITE, pen = PEN_CARPENTRY
+                true, WHITE, PEN_CARPENTRY
             )
             val pivot = at(hinge, side)
             val closed = at(hinge + along * radius, side)
@@ -667,8 +706,9 @@ object BimPlanSheetBuilder {
             var sweep = angle(open) - angle(closed)
             if (sweep > 180.0) sweep -= 360.0
             if (sweep < -180.0) sweep += 360.0
-            drawing.add(BimSheetArc(pivot, radius, angle(closed), sweep, PEN_FINE))
+            items += BimSheetArc(pivot, radius, angle(closed), sweep, PEN_FINE)
         }
+        return items
     }
 
     /** Las líneas divisorias de recintos no se imprimen. */

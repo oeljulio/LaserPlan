@@ -40,6 +40,11 @@ internal object BimSheetRenderer {
         sheet.frame.forEach { draw(canvas, it, unit, minimumStroke) }
     }
 
+    /** Trazos sueltos, sin recorte ni marco: la pantalla de trabajo usa los mismos de la lámina. */
+    fun drawItems(canvas: Canvas, items: List<BimSheetItem>, unit: Float, minimumStroke: Float) {
+        items.forEach { draw(canvas, it, unit, minimumStroke) }
+    }
+
     private fun draw(canvas: Canvas, item: BimSheetItem, unit: Float, minimumStroke: Float) {
         fun x(point: BimPoint2) = (point.xMm * unit).toFloat()
         fun y(point: BimPoint2) = (point.yMm * unit).toFloat()

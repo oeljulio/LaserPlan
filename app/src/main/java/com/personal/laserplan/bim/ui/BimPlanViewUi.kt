@@ -114,8 +114,12 @@ private fun Path.ringTo(state: BimEditorUiState, ring: List<BimPoint2>, width: D
 }
 
 /** Lo que se ve bajo el corte, de abajo arriba, tapando lo que queda debajo. */
-internal fun DrawScope.drawPlanBelow(state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color) {
-    val floor = state.document.level(state.activeLevelId)?.elevationMm ?: 0.0
+internal fun DrawScope.drawPlanBelow(
+    state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color,
+    /** Cota desde la que lo visto tapa lo de debajo; nula es la de la planta activa. */
+    floorMm: Double? = null
+) {
+    val floor = floorMm ?: state.document.level(state.activeLevelId)?.elevationMm ?: 0.0
     view.below.forEach { piece ->
         val path = modelPath(state, listOf(piece))
         val selected = piece.id != null &&
@@ -190,6 +194,22 @@ private fun DrawScope.drawWallSelection(
     (walls + view.marks).distinct().forEach { piece ->
         val part = Path.combine(PathOperation.Intersect, shape, modelPath(state, listOf(piece)))
         if (!part.isEmpty) drawPath(part, color)
+    }
+}
+
+/** Solo lo elegido, para resaltarlo sobre un dibujo de símbolos. */
+internal fun DrawScope.drawPlanSelection(
+    state: BimEditorUiState, view: BimPlanView, primary: Color, selectedWalls: Set<String>
+) {
+    drawWallSelection(state, view, primary, selectedWalls)
+    val chosen = listOfNotNull(
+        state.selectedElementId?.value, state.selectedOpeningId?.value, state.selectedSlabId?.value
+    ).toSet()
+    if (chosen.isEmpty()) return
+    (view.below + view.cut + view.above + view.marks + view.voids).filter { it.id in chosen }.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        drawPath(path, primary.copy(alpha = 0.2f))
+        drawPath(path, primary, style = Stroke(3f))
     }
 }
 

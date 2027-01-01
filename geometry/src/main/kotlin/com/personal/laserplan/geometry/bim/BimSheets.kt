@@ -14,9 +14,14 @@ enum class BimViewKind(val label: String) {
     val isVertical: Boolean get() = this == SECTION || this == ELEVATION
 }
 
-/** Cuánto se ve de los muros: macizos, sus capas o sus capas con trama. */
+/** Nivel de detalle: [LOW] es el plano con símbolos; [MEDIUM] y [HIGH], el modelo proyectado. */
 enum class BimViewDetail(val label: String) {
     LOW("Bajo"), MEDIUM("Medio"), HIGH("Alto")
+}
+
+/** Cómo se dibujan los muros cortados en detalle bajo. */
+enum class BimWallDrawing(val label: String) {
+    SOLID("Macizo"), LAYERS("Capas"), HATCHED("Trama")
 }
 
 /** Vista guardada: qué se dibuja y cómo. No cambia el edificio. */
@@ -31,7 +36,7 @@ data class BimDrawingView(
     val rotationDegrees: Double = 0.0,
     val hiddenCategories: Set<BimPrintCategory> = emptySet(),
     val hiddenIds: Set<String> = emptySet(),
-    val detail: BimViewDetail = BimViewDetail.HIGH,
+    val detail: BimViewDetail = BimViewDetail.LOW,
     val tags: Boolean = true,
     /** Cotas y textos propios de esta vista. */
     val draftingIds: Set<String> = emptySet(),
@@ -50,7 +55,8 @@ data class BimDrawingView(
     val hiddenLevels: Set<String> = emptySet(),
     /** Ejes y niveles dibujados; solo en las vistas 3D. */
     val axes3d: Boolean = false,
-    val levels3d: Boolean = false
+    val levels3d: Boolean = false,
+    val walls: BimWallDrawing = BimWallDrawing.HATCHED
 ) {
     init {
         require(scale > 0) { "La escala debe ser positiva." }

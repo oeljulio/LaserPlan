@@ -473,12 +473,12 @@ class BimEditorScreenTest {
             assertEquals(50, editor().sheets.textScales[note.id.value])
             // En la vista se ve; en el modelo no.
             assertEquals(emptySet<String>(), editor().state.ownedDrafting)
-            editor().changeView { it.copy(detail = BimViewDetail.LOW) }
+            editor().changeView { it.copy(detail = BimViewDetail.HIGH) }
         }
         // ↶ deshace lo hecho en la vista: primero el detalle y después la nota.
         composeRule.onNodeWithText("↶").performClick()
         composeRule.runOnIdle {
-            assertEquals("HIGH", editor().sheets.views.single().detail.name)
+            assertEquals("LOW", editor().sheets.views.single().detail.name)
             assertEquals(1, editor().state.document.draftingItems().size)
         }
         composeRule.onNodeWithText("↶").performClick()

@@ -24,7 +24,9 @@ import com.personal.laserplan.geometry.bim.BimStoreys
 
 /** Plantas para el menú de la barra superior: la lista de todas y subir o bajar una. */
 @Composable
-internal fun BimLevelMenu(state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit) {
+internal fun BimLevelMenu(
+    state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit, onViews: () -> Unit
+) {
     val levels = state.document.levels().sortedBy { it.elevationMm }
     val index = levels.indexOfFirst { it.id == state.activeLevelId }
     levels.asReversed().forEach { level ->
@@ -46,6 +48,7 @@ internal fun BimLevelMenu(state: BimEditorUiState, viewModel: BimEditorViewModel
         text = { Text("▼ Bajar una planta") }, modifier = Modifier.testTag("level-down"),
         onClick = { close(); viewModel.goToLevel(levels[index - 1].id) }
     )
+    DropdownMenuItem(text = { Text("Vistas y planos…") }, onClick = onViews)
 }
 
 /** Cambios de un toque sobre la escalera recién encajada. */

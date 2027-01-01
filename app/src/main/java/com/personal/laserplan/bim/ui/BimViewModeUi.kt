@@ -52,6 +52,7 @@ import com.personal.laserplan.bim.presentation.viewArea
 import com.personal.laserplan.geometry.bim.BimPlanSettings
 import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimViewDetail
+import com.personal.laserplan.geometry.bim.BimWallDrawing
 import com.personal.laserplan.geometry.bim.BimViewKind
 import kotlin.math.hypot
 
@@ -100,7 +101,7 @@ private fun BimViewSettingsDialog(viewModel: BimEditorViewModel, onClose: () -> 
                     }
                 }
                 if (view.kind == BimViewKind.ARCHITECTURE) {
-                    Text("Detalle de muros", style = MaterialTheme.typography.labelLarge)
+                    Text("Nivel de detalle", style = MaterialTheme.typography.labelLarge)
                     line {
                         BimViewDetail.values().forEach { detail ->
                             FilterChip(
@@ -110,6 +111,24 @@ private fun BimViewSettingsDialog(viewModel: BimEditorViewModel, onClose: () -> 
                                 },
                                 label = { Text(detail.label) }
                             )
+                        }
+                    }
+                    Text(
+                        "Bajo: plano con símbolos. Medio y Alto: el modelo (por ahora se ven igual).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (view.detail == BimViewDetail.LOW) {
+                        Text("Muros", style = MaterialTheme.typography.labelLarge)
+                        line {
+                            BimWallDrawing.values().forEach { walls ->
+                                FilterChip(
+                                    selected = view.walls == walls,
+                                    onClick = {
+                                        if (view.walls != walls) viewModel.changeView { it.copy(walls = walls) }
+                                    },
+                                    label = { Text(walls.label) }
+                                )
+                            }
                         }
                     }
                 }

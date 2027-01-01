@@ -61,11 +61,8 @@ import com.personal.laserplan.bim.presentation.BimViewHistory
 import com.personal.laserplan.bim.presentation.opensOnPlan
 import com.personal.laserplan.bim.presentation.addViewNotes
 import com.personal.laserplan.bim.presentation.setTitleBlock
-import com.personal.laserplan.geometry.bim.BimCarpentrySchedule
-import com.personal.laserplan.geometry.bim.BimColumnSchedule
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrawingView
-import com.personal.laserplan.geometry.bim.BimElevationBuilder
 import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPaperBox
@@ -77,7 +74,8 @@ import com.personal.laserplan.geometry.bim.BimSheet
 import com.personal.laserplan.geometry.bim.BimSheetComposer
 import com.personal.laserplan.geometry.bim.BimSheetSet
 import com.personal.laserplan.geometry.bim.BimViewContent
-import com.personal.laserplan.geometry.bim.BimViewDetail
+import com.personal.laserplan.geometry.bim.BimWallDrawing
+import com.personal.laserplan.geometry.bim.BimViewCatalog
 import com.personal.laserplan.geometry.bim.BimViewKind
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
@@ -132,51 +130,41 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
             "Área «${area.name}»$suffix" to BimDrawingView(
                 BimSheetSet.newId(), area.name + suffix, BimViewKind.ARCHITECTURE, level.id.value,
                 area.settings.scale, area.zone, area.rotationDegrees, area.hiddenCategories, area.hiddenIds,
-                if (area.settings.hatched) BimViewDetail.HIGH else BimViewDetail.LOW, area.settings.tags,
-                cutHeightMm = state.levelCuts[level.id.value]
+                tags = area.settings.tags, cutHeightMm = state.levelCuts[level.id.value],
+                walls = if (area.settings.hatched) BimWallDrawing.HATCHED else BimWallDrawing.SOLID
             )
         }
     }
-    val carpentry = levels.filter { BimCarpentrySchedule.rows(state.document, it.id).isNotEmpty() }.map {
-        "Cuadro de carpintería: ${it.name}" to
-            fresh("Carpintería ${it.name}", BimViewKind.CARPENTRY, it.id.value)
-    }
-    val columns = levels.firstOrNull()?.takeIf { BimColumnSchedule.rows(state.document).isNotEmpty() }?.let {
-        listOf("Cuadro de pilares" to fresh("Cuadro de pilares", BimViewKind.COLUMNS, it.id.value))
-    }
-    val roof = levels.lastOrNull()?.let { listOf("Planta de cubiertas" to fresh("Cubiertas", BimViewKind.ROOF, it.id.value)) }
-    val plans = levels.map { "Planta: ${it.name}" to fresh(it.name, BimViewKind.ARCHITECTURE, it.id.value) }
-    // La cimentación es la de la planta más baja.
-    val foundation = levels.firstOrNull()?.let {
-        listOf("Cimentación" to fresh("Cimentación", BimViewKind.FOUNDATION, it.id.value))
-    }
-    val structure = levels.map {
-        "Estructura: ${it.name}" to fresh("Estructura ${it.name}", BimViewKind.STRUCTURE, it.id.value)
-    }
-    val elevations = levels.firstOrNull()?.let { level ->
-        BimElevationBuilder.SIDES.map { (side, degrees) ->
-            "Alzado $side" to fresh("Alzado $side", BimViewKind.ELEVATION, level.id.value)
-                .copy(rotationDegrees = degrees)
+    val automatic = BimViewCatalog.automatic(state.document, state.effectiveTitleBlock.northDegrees)
+        .filter { entry -> set.view(entry.view.id) == null }
+        .map { entry ->
+            val label = when (entry.view.kind) {
+                BimViewKind.ARCHITECTURE -> "Planta: " + entry.title
+                BimViewKind.ROOF -> "Planta de cubiertas"
+                BimViewKind.STRUCTURE -> "Estructura: " + state.document.level(BimLevelId(entry.view.levelId))?.name
+                BimViewKind.CARPENTRY -> "Cuadro de carpintería: " +
+                    state.document.level(BimLevelId(entry.view.levelId))?.name
+                else -> entry.title
+            }
+            label to entry.view.copy(
+                cutHeightMm = state.levelCuts[entry.view.levelId]
+                    .takeIf { entry.view.kind == BimViewKind.ARCHITECTURE }
+            )
         }
-    }.orEmpty()
-    val emplacement = levels.firstOrNull()?.takeIf {
-        state.document.site.parcel.isNotEmpty() || state.document.site.terrain.isNotEmpty()
-    }?.let {
-        listOf("Emplazamiento" to fresh("Emplazamiento", BimViewKind.SITE, it.id.value).copy(scale = 200))
-    }
-    return saved + (emplacement.orEmpty() + elevations + plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
-        .filterNot { it.second.name in names }
+    return saved + (areas + automatic).filterNot { it.second.name in names }
 }
 
 /** Los cuatro alzados que se pueden crear desde la lista. */
 internal fun elevationViews(state: BimEditorUiState): List<Pair<String, BimDrawingView>> =
     addable(state, BimSheetSet()).filter { it.second.kind == BimViewKind.ELEVATION }
+        .map { (label, view) -> label to view.copy(id = BimSheetSet.newId()) }
 
 /** Vistas nuevas que se pueden crear desde la lista: las que se editan sobre la planta. */
 internal fun newViews(state: BimEditorUiState, set: BimSheetSet): List<Pair<String, BimDrawingView>> {
     // Sin las ya guardadas ni el filtro de nombres: aquí se crea siempre una nueva.
     val none = BimSheetSet()
     return addable(state, none).filter { it.second.kind.opensOnPlan }
+        .map { (label, view) -> label to view.copy(id = BimSheetSet.newId()) }
 }
 
 /** Láminas del proyecto: varias vistas por hoja, cada una a su escala y colocada con el dedo. */

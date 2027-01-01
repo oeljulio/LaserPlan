@@ -3,8 +3,6 @@ package com.personal.laserplan.geometry.bim
 import com.personal.laserplan.geometry.jts.BimSectionGeometry
 import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.math.roundToLong
-import kotlin.math.sqrt
 
 /** Dibujo de una vista a su escala, en mm de papel desde su esquina superior izquierda. */
 data class BimViewContent(
@@ -85,8 +83,13 @@ object BimSheetComposer {
             BimViewKind.STRUCTURE -> BimPlanKind.STRUCTURE
             else -> BimPlanKind.ARCHITECTURE
         }
+        val walls = when (view.walls) {
+            BimWallDrawing.SOLID -> BimViewDetail.LOW
+            BimWallDrawing.LAYERS -> BimViewDetail.MEDIUM
+            BimWallDrawing.HATCHED -> BimViewDetail.HIGH
+        }
         val settings = BimPlanSettings(
-            BimPaper.A1, view.scale, view.detail == BimViewDetail.HIGH, view.tags, false, view.detail, true, textScales
+            BimPaper.A1, view.scale, view.walls == BimWallDrawing.HATCHED, view.tags, false, walls, true, textScales
         )
         val hidden = view.hidden(document)
         val shown = projection.copy(drafting = projection.drafting.filter {
@@ -99,7 +102,8 @@ object BimSheetComposer {
         val sheet = BimPlanSheetBuilder.build(
             document, shown, settings, cutHeightMm, view.name,
             BimPrintView(view.name, settings, view.hiddenCategories, view.zone, hidden, view.rotationDegrees),
-            BimTitleBlock(), kind, if (view.zone == null) emptySet() else view.draftingIds
+            BimTitleBlock(), kind, if (view.zone == null) emptySet() else view.draftingIds,
+            projected = view.kind == BimViewKind.ARCHITECTURE && view.detail != BimViewDetail.LOW, scene = scene
         )
         // Una planta sin muros (un sótano solo con pilares, la cimentación) no es un fallo.
         val withWalls = view.kind != BimViewKind.FOUNDATION &&
@@ -493,78 +497,29 @@ object BimSheetComposer {
         }
     }
 
-    /** Las cubiertas vistas desde arriba, con la pendiente de cada faldón. */
+    /** Las cubiertas de todo el edificio vistas desde arriba; ver [BimRoofView]. */
     private fun roof(document: BimDocument, view: BimDrawingView, scene: BimScene): BimViewContent {
-        val azoteas = document.slabs()
-            .filter { slab -> slab.typeId?.let(document::slabType)?.use == BimSlabUse.ROOF }
-            .map { it.id.value }.toSet()
-        data class Face(val id: String, val nx: Long, val ny: Long, val offset: Long)
-        val rings = LinkedHashMap<Face, MutableList<List<BimPoint2>>>()
-        val heights = HashMap<Face, Double>()
-        val slopes = HashMap<Face, Pair<Double, Double>>()
-        val hidden = view.hidden(document)
-        scene.meshes.filter {
-            (it.kind == BimMeshKind.ROOF || it.elementId in azoteas) && it.elementId !in hidden
-        }.forEach { mesh ->
-            mesh.triangles.chunked(3).forEach { (a, b, c) ->
-                val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
-                val ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
-                val nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
-                val length = sqrt(nx * nx + ny * ny + nz * nz)
-                if (length <= 0.0 || nz / length < 0.1) return@forEach
-                val ux = nx / length
-                val uy = ny / length
-                val uz = nz / length
-                val face = Face(
-                    mesh.elementId, (ux * 1000).roundToLong(), (uy * 1000).roundToLong(),
-                    ((ux * a.xMm + uy * a.yMm + uz * a.zMm) / 10.0).roundToLong()
-                )
-                rings.getOrPut(face) { ArrayList() } += listOf(a, b, c).map { BimPoint2(it.xMm, it.yMm) }
-                heights[face] = maxOf(heights[face] ?: a.zMm, a.zMm, b.zMm, c.zMm)
-                slopes[face] = ux / uz to uy / uz
+        if (document.elements().none { it is BimRoof } && document.slabs().none {
+                it.typeId?.let(document::slabType)?.use == BimSlabUse.ROOF
             }
-        }
-        if (rings.isEmpty()) return placeholder("No hay cubiertas.")
-        val items = ArrayList<BimSheetItem>()
-        val labels = ArrayList<BimSheetItem>()
+        ) return placeholder("No hay cubiertas.")
+        val hidden = view.hidden(document)
+        val model = BimProjectedDrawing.items(
+            document, BimRoofView.plan(document, hidden, scene), BimRoofView.floorMm(document), view.hiddenCategories
+        ) + BimRoofView.notes(document, view.scale.toDouble(), hidden)
         fun paper(p: BimPoint2): BimPoint2 {
             val turned = BimPrintView.turned(p, -view.rotationDegrees)
             return BimPoint2(turned.xMm / view.scale, -turned.yMm / view.scale)
         }
-        // De abajo arriba: lo alto tapa lo que queda debajo.
-        rings.keys.sortedBy { heights.getValue(it) }.forEach { face ->
-            BimSectionGeometry.union(rings.getValue(face)).forEach { piece ->
-                items += BimSheetPath(piece.map { ring -> ring.map(::paper) }, true, WHITE, PEN_ROOF)
-                val (sx, sy) = slopes.getValue(face)
-                val percent = hypot(sx, sy) * 100.0
-                val outer = piece.first().map(::paper)
-                val wide = outer.maxOf { it.xMm } - outer.minOf { it.xMm }
-                val high = outer.maxOf { it.yMm } - outer.minOf { it.yMm }
-                if (percent >= 0.5 && minOf(wide, high) > 10.0) {
-                    val centre = BimPoint2(outer.sumOf { it.xMm } / outer.size, outer.sumOf { it.yMm } / outer.size)
-                    // La flecha apunta hacia donde corre el agua.
-                    val down = paper(BimPoint2(sx, sy))
-                    val size = hypot(down.xMm, down.yMm)
-                    val dx = down.xMm / size
-                    val dy = down.yMm / size
-                    val tail = BimPoint2(centre.xMm - dx * 4.0, centre.yMm - dy * 4.0)
-                    val tip = BimPoint2(centre.xMm + dx * 4.0, centre.yMm + dy * 4.0)
-                    labels += BimSheetPath(listOf(listOf(tail, tip)), false, penMm = PEN_ARROW)
-                    labels += BimSheetPath(
-                        listOf(
-                            listOf(
-                                BimPoint2(tip.xMm - dx * 2.0 - dy, tip.yMm - dy * 2.0 + dx), tip,
-                                BimPoint2(tip.xMm - dx * 2.0 + dy, tip.yMm - dy * 2.0 - dx)
-                            )
-                        ), false, penMm = PEN_ARROW
-                    )
-                    labels += BimSheetText(
-                        BimPoint2(centre.xMm, centre.yMm - 3.0), "${percent.roundToLong()} %", 2.5, true
-                    )
-                }
+        fun rings(source: List<List<BimPoint2>>) = source.map { ring -> ring.map(::paper) }
+        val all = model.map { item ->
+            when (item) {
+                is BimSheetPath -> item.copy(rings = rings(item.rings))
+                is BimSheetHatch -> item.copy(rings = rings(item.rings))
+                is BimSheetArc -> item.copy(center = paper(item.center), radiusMm = item.radiusMm / view.scale)
+                is BimSheetText -> item.copy(anchor = paper(item.anchor))
             }
         }
-        val all = items + labels
         val zone = view.zone ?: return framed(all, emptyList()) { x, y ->
             BimPoint2(x * view.scale, -y * view.scale)
         }
