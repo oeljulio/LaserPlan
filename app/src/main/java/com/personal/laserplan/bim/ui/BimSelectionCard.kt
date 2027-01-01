@@ -17,6 +17,7 @@ import com.personal.laserplan.geometry.bim.BimPartTypeId
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import com.personal.laserplan.geometry.bim.partTypeId
 import com.personal.laserplan.geometry.bim.BimCeiling
 import com.personal.laserplan.geometry.bim.BimTiling
 import com.personal.laserplan.geometry.bim.BimFinishGeometry
