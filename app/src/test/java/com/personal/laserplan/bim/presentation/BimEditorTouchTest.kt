@@ -116,6 +116,28 @@ class BimEditorTouchTest {
     }
 
     @Test
+    fun wallsArePointedOnTheFloorIn3dAndChainAsInPlan() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.WALL)
+        editor.aimWallAt(BimPoint2(0.0, 0.0), 100.0, 100.0)
+        editor.aimWallAt(null, 100.0, 100.0)
+        assertNull(editor.state.previewPoint)
+
+        editor.placeWallPointAt(BimPoint2(0.0, 0.0), 100.0, 100.0)
+        editor.aimWallAt(BimPoint2(4000.0, 0.0), 100.0, 100.0)
+        assertNotNull(editor.state.previewPoint)
+        // Apartar la muestra no pierde el inicio.
+        editor.aimWallAt(null, 100.0, 100.0)
+        assertNotNull(editor.state.pendingWallStart)
+        editor.placeWallPointAt(BimPoint2(4000.0, 0.0), 100.0, 100.0)
+        editor.placeWallPointAt(BimPoint2(4000.0, 3000.0), 100.0, 100.0)
+
+        assertEquals(2, editor.state.document.walls().size)
+        assertEquals(3, editor.state.document.nodes().size)
+        assertEquals(BimEditorTool.WALL, editor.state.activeTool)
+    }
+
+    @Test
     fun aDoorPointedNearACornerStaysOnThePointedWall() {
         val editor = editor()
         editor.setTool(BimEditorTool.WALL)

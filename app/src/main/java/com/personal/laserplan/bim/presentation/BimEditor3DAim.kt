@@ -36,3 +36,17 @@ fun BimEditorViewModel.placeColumnAt(point: BimPoint2, toleranceMm: Double) {
     previewTool(null, toleranceMm)
     onCanvasTap(point, toleranceMm)
 }
+
+/**
+ * Muestra el inicio o el final del muro donde [point], un punto del suelo, lo dejaría,
+ * con los mismos imanes que en planta. Nulo borra la muestra; el inicio ya fijado sigue.
+ */
+fun BimEditorViewModel.aimWallAt(point: BimPoint2?, toleranceMm: Double, gridMm: Double) {
+    if (state.activeTool == BimEditorTool.WALL) updatePreviewPoint(point, toleranceMm, gridMm)
+}
+
+/** Fija el punto del muro en [point], como un toque en planta. */
+fun BimEditorViewModel.placeWallPointAt(point: BimPoint2, toleranceMm: Double, gridMm: Double) {
+    if (state.activeTool != BimEditorTool.WALL || state.pendingConnection != null) return
+    onCanvasTap(point, toleranceMm, gridMm)
+}

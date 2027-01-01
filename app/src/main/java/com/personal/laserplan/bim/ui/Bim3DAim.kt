@@ -31,8 +31,10 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.aimColumnAt
 import com.personal.laserplan.bim.presentation.aimOpeningAt
+import com.personal.laserplan.bim.presentation.aimWallAt
 import com.personal.laserplan.bim.presentation.placeColumnAt
 import com.personal.laserplan.bim.presentation.placeOpening
+import com.personal.laserplan.bim.presentation.placeWallPointAt
 import com.personal.laserplan.bim.presentation.previewOpening
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimElementPlacement
@@ -42,7 +44,9 @@ import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
+import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimStoreys
+import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -78,17 +82,20 @@ internal fun Bim3DAim(
                 var current = latestCamera.value
                 var navigating = false
                 var finger = down.position
-                var column: Pair<BimPoint2, Double>? = null
+                var floor: FloorAim? = null
                 fun point() {
                     val target = if (!latestState.value.offsetAim) finger
                     else Offset(finger.x, if (finger.y < 2 * lift) finger.y / 2 else finger.y - lift)
                     aim = target
                     val view = current ?: return
                     latestAiming.value(true)
-                    if (latestState.value.activeTool == BimEditorTool.COLUMN) {
-                        column = floorAim(latestState.value, view, target, width, height, 24.dp.toPx())
-                        lost = column == null
-                        viewModel.aimColumnAt(column?.first, column?.second ?: 1.0)
+                    val tool = latestState.value.activeTool
+                    if (tool == BimEditorTool.COLUMN || tool == BimEditorTool.WALL) {
+                        val found = floorAim(latestState.value, view, target, width, height, 24.dp.toPx())
+                        floor = found
+                        lost = found == null
+                        viewModel.aimColumnAt(found?.point, found?.toleranceMm ?: 1.0)
+                        viewModel.aimWallAt(found?.point, found?.toleranceMm ?: 1.0, found?.gridMm ?: 100.0)
                         return
                     }
                     val model = latestScene.value ?: return
@@ -101,6 +108,7 @@ internal fun Bim3DAim(
                     lost = false
                     viewModel.previewOpening(null, 0.0)
                     viewModel.aimColumnAt(null, 1.0)
+                    viewModel.aimWallAt(null, 1.0, 100.0)
                     latestAiming.value(false)
                 }
                 point()
@@ -132,10 +140,20 @@ internal fun Bim3DAim(
                     if (pressed.isEmpty()) break
                 }
                 if (!navigating) {
-                    if (latestState.value.activeTool == BimEditorTool.COLUMN) {
-                        column?.let { viewModel.placeColumnAt(it.first, it.second) }
-                    } else viewModel.placeOpening()
-                    stop()
+                    val tool = latestState.value.activeTool
+                    val found = floor
+                    // En el suelo, la muestra se retira antes de poner: el muro encadenado deja la suya.
+                    if (tool != BimEditorTool.OPENING) stop()
+                    when (tool) {
+                        BimEditorTool.COLUMN -> found?.let { viewModel.placeColumnAt(it.point, it.toleranceMm) }
+                        BimEditorTool.WALL -> found?.let {
+                            viewModel.placeWallPointAt(it.point, it.toleranceMm, it.gridMm)
+                        }
+                        else -> {
+                            viewModel.placeOpening()
+                            stop()
+                        }
+                    }
                 }
             }
         }
@@ -144,8 +162,9 @@ internal fun Bim3DAim(
         state.openingPreview?.let { drawOpeningAim(state, it, view, measurer) }
         val ghost = state.previewGhost as? BimColumn
         if (aim != null && ghost != null) drawColumnAim(state, ghost, view)
+        if (state.activeTool == BimEditorTool.WALL) drawWallAim(state, view)
         aim?.let { at ->
-            val found = if (state.activeTool == BimEditorTool.COLUMN) !lost else state.openingPreview != null
+            val found = if (state.activeTool == BimEditorTool.OPENING) state.openingPreview != null else !lost
             val colour = if (!found) Color(0xFFD92D20) else Color(0xFF12B76A)
             drawCircle(colour, 5.dp.toPx(), at)
             drawLine(colour, Offset(at.x - 16.dp.toPx(), at.y), Offset(at.x + 16.dp.toPx(), at.y), 2.dp.toPx())
@@ -162,13 +181,16 @@ internal fun Bim3DAim(
     }
 }
 
+/** Punto del suelo señalado, con el alcance de los imanes y el paso de rejilla que le tocan. */
+private data class FloorAim(val point: BimPoint2, val toleranceMm: Double, val gridMm: Double)
+
 /**
  * Punto del suelo de la planta activa bajo [target] y alcance de los imanes allí, equivalente
  * a [reachPx] píxeles. Nulo si la vista mira el suelo de canto.
  */
 private fun floorAim(
     state: BimEditorUiState, camera: BimOrbitCamera, target: Offset, width: Double, height: Double, reachPx: Float
-): Pair<BimPoint2, Double>? {
+): FloorAim? {
     val z = state.document.level(state.activeLevelId)?.elevationMm ?: return null
     val point = camera.ground(target.x.toDouble(), target.y.toDouble(), width, height, z) ?: return null
     val right = camera.basis().first
@@ -178,7 +200,13 @@ private fun floorAim(
     ) ?: return null
     val pixels = hypot(there.first - here.first, there.second - here.second) / 100.0
     if (pixels <= 0.0) return null
-    return point to (reachPx / pixels).coerceIn(1.0, 1000.0)
+    // Los mismos pasos que en planta según lo cerca que se esté.
+    val gridMm = when {
+        pixels * 100.0 < 12.0 -> 1000.0
+        pixels * 100.0 < 28.0 -> 500.0
+        else -> 100.0
+    }
+    return FloorAim(point, (reachPx / pixels).coerceIn(1.0, 1000.0), gridMm)
 }
 
 /** El pilar que se va a poner, con su altura, y con qué pilares queda alineado. */
@@ -207,6 +235,57 @@ private fun DrawScope.drawColumnAim(state: BimEditorUiState, column: BimColumn, 
         .filter { it.levelId == column.levelId && it.id != column.id }
         .filter { abs(it.location.xMm - at.xMm) < 1.0 || abs(it.location.yMm - at.yMm) < 1.0 }
         .forEach { line(screen(at, base), screen(it.location, base), 1.5f, dashes) }
+}
+
+/** Altura con la que nacen los muros, la misma en planta. */
+private const val NEW_WALL_HEIGHT_MM = 2500.0
+
+/** El inicio ya fijado y el muro que saldría hasta el punto señalado, con su grosor y altura. */
+private fun DrawScope.drawWallAim(state: BimEditorUiState, camera: BimOrbitCamera) {
+    val base = state.document.level(state.activeLevelId)?.elevationMm ?: return
+    fun screen(point: BimPoint2, z: Double): Offset? = camera
+        .project(BimPoint3(point.xMm, point.yMm, z), size.width.toDouble(), size.height.toDouble())
+        ?.let { Offset(it.first.toFloat(), it.second.toFloat()) }
+    val ink = Color(0xFF12B76A)
+    fun line(from: Offset?, to: Offset?, width: Float, effect: PathEffect? = null) {
+        if (from != null && to != null) drawLine(ink, from, to, width.dp.toPx(), pathEffect = effect)
+    }
+    val start = state.pendingWallStart
+    val end = state.previewPoint
+    start?.let { point -> screen(point, base)?.let { drawCircle(ink, 7.dp.toPx(), it) } }
+    end?.let { point -> screen(point, base)?.let { drawCircle(ink, 4.dp.toPx(), it) } }
+    state.snapCandidate?.takeIf { it.kind == BimSnapKind.TRACKING }?.let { candidate ->
+        // Guía hasta el punto con el que se está alineando.
+        val anchors = state.document.nodes().filter { it.levelId == state.activeLevelId }
+            .map { it.position } + listOfNotNull(start)
+        val to = candidate.point
+        val dashes = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+        listOfNotNull(
+            anchors.firstOrNull { it != to && it.xMm == to.xMm },
+            anchors.firstOrNull { it != to && it.yMm == to.yMm }
+        ).forEach { line(screen(it, base), screen(to, base), 1.5f, dashes) }
+    }
+    if (start == null || end == null || start.distanceTo(end) < 1.0) return
+    val (a, b) = BimWallReferenceBuilder.axis(start, end, state.wallReference, state.drawingThicknessMm)
+    val length = a.distanceTo(b)
+    if (length <= 0.0) return
+    val half = state.drawingThicknessMm / 2.0
+    val nx = -(b.yMm - a.yMm) / length * half
+    val ny = (b.xMm - a.xMm) / length * half
+    val ring = listOf(
+        BimPoint2(a.xMm + nx, a.yMm + ny), BimPoint2(b.xMm + nx, b.yMm + ny),
+        BimPoint2(b.xMm - nx, b.yMm - ny), BimPoint2(a.xMm - nx, a.yMm - ny)
+    )
+    val top = base + NEW_WALL_HEIGHT_MM
+    ring.indices.forEach {
+        val one = ring[it]
+        val two = ring[(it + 1) % ring.size]
+        line(screen(one, base), screen(two, base), 3f)
+        line(screen(one, top), screen(two, top), 2f)
+        line(screen(one, base), screen(one, top), 2f)
+    }
+    // La línea que se está marcando, que puede ser el eje o una cara.
+    line(screen(start, base), screen(end, base), 1f)
 }
 
 /** El hueco sobre la cara del muro que se está mirando y la distancia libre a cada lado. */

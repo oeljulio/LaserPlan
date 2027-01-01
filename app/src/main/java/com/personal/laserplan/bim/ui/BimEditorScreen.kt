@@ -248,19 +248,20 @@ fun BimEditorScreen(
     }
     // Elegir varios es cosa de una planta concreta: al cambiar de planta o pasar a 3D se termina.
     LaunchedEffect(view3d, state.activeLevelId) { viewModel.endGroup() }
-    // En 3D solo se puede seleccionar o colocar huecos y pilares.
+    // En 3D solo se puede seleccionar o colocar muros, huecos y pilares.
     LaunchedEffect(view3d) {
         if (view3d && state.activeTool !in setOf(
-                BimEditorTool.SELECT, BimEditorTool.OPENING, BimEditorTool.COLUMN
+                BimEditorTool.SELECT, BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL
             )
         ) {
             viewModel.setTool(BimEditorTool.SELECT)
         }
     }
     val placing3d = view3d &&
-        (state.activeTool == BimEditorTool.OPENING || state.activeTool == BimEditorTool.COLUMN)
+        state.activeTool in setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL)
     BackHandler(enabled = placing3d) {
-        viewModel.setTool(BimEditorTool.SELECT)
+        if (state.pendingConnection != null) viewModel.cancelConnection()
+        else viewModel.setTool(BimEditorTool.SELECT)
     }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     var editingFoundation by remember { mutableStateOf(false) }
@@ -295,7 +296,7 @@ fun BimEditorScreen(
                     millimetres(abs(it.valueMm)) + " mm"
             },
             // En 3D el dedo lo sigue la capa de apuntado; el nombre del imán se dice igual.
-            if (aimFinger != null || moving3d && placing3d && state.activeTool == BimEditorTool.COLUMN) {
+            if (aimFinger != null || moving3d && placing3d && state.activeTool != BimEditorTool.OPENING) {
                 bimAimText(state)
             } else viewModel.draggedDistanceMm()?.let { "Desplazado " + millimetres(it) + " mm" },
             state.openingPreview?.let {
@@ -986,6 +987,22 @@ fun BimEditorScreen(
                         BimOpeningOptions(state, viewModel)
                         return@Column
                     }
+                    if (view3d && state.activeTool == BimEditorTool.WALL) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Apunta al suelo y suelta en cada punto. Dos dedos mueven; gira con el cubo.",
+                                modifier = Modifier.weight(1f).padding(8.dp),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Button(
+                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                                modifier = Modifier.testTag("bim-3d-done")
+                            ) { Text(if (state.pendingWallStart != null) "Cancelar" else "Listo") }
+                        }
+                        state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                        if (state.pendingConnection == null) BimWallOptions(state, viewModel)
+                        return@Column
+                    }
                     if (view3d && state.activeTool == BimEditorTool.COLUMN) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -1010,6 +1027,11 @@ fun BimEditorScreen(
                             Button(onClick = { camera3d = null }) { Text("Ajustar") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { viewModel.setTool(BimEditorTool.WALL) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("bim-3d-wall"),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
+                            ) { Text("Muro", maxLines = 1) }
                             OutlinedButton(
                                 onClick = { viewModel.setTool(BimEditorTool.COLUMN) },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("bim-3d-column"),
