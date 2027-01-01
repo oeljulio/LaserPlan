@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimWallId
 import androidx.compose.runtime.getValue
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -102,12 +103,17 @@ fun BimEditorViewModel.previewOpening(point: BimPoint2?, toleranceMm: Double) {
         state = state.copy(openingPreview = null)
         return
     }
+    previewOpeningOn(wall.id, point)
+}
+
+/** Muestra el hueco en el muro [wallId], centrado a la altura de [point]. */
+internal fun BimEditorViewModel.previewOpeningOn(wallId: BimWallId, point: BimPoint2) {
     val style = state.drawingStyle
     val size = style?.let { BimOpeningSize(it.holeWidthMm, it.holeHeightMm, it.sillMm) }
         ?: state.openingSizes.getValue(state.openingType)
     try {
         val preview = BimOpeningPlacement.place(
-            state.document, wall.id, point, state.openingType,
+            state.document, wallId, point, state.openingType,
             size.widthMm, size.heightMm, size.sillMm,
             state.openingPreview?.id ?: BimOpeningId.generate()
         )

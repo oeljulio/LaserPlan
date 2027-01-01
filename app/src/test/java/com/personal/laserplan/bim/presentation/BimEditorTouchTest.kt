@@ -89,6 +89,23 @@ class BimEditorTouchTest {
     }
 
     @Test
+    fun aDoorPointedNearACornerStaysOnThePointedWall() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 0.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 0.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 3000.0))
+        val wall = editor.state.document.walls().first { editor.state.document.node(it.endNodeId)!!.position.yMm == 0.0 }
+        editor.setOpeningType(BimOpeningType.DOOR)
+        editor.setTool(BimEditorTool.OPENING)
+        // En la cara interior, más cerca del eje del otro muro que del propio.
+        val face = BimPoint3(3990.0, wall.thicknessMm / 2.0, 1200.0)
+
+        editor.aimOpeningAt(BimPickHit(wall.id.value, false, 1.0, face))
+        assertEquals(wall.id, editor.state.openingPreview?.hostWallId)
+    }
+
+    @Test
     fun twoFingersCancelWhatIsStartedOrUndoAndCanBeSwitchedOff() {
         val editor = editor()
         editor.setTool(BimEditorTool.COLUMN)
