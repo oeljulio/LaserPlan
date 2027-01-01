@@ -1,5 +1,23 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.chooseWallType
+import com.personal.laserplan.bim.presentation.chooseOpeningStyle
+import com.personal.laserplan.bim.presentation.assignSlabType
+import com.personal.laserplan.bim.presentation.assignSectionType
+import com.personal.laserplan.bim.presentation.assignPartType
+import com.personal.laserplan.bim.presentation.startGroup
+import com.personal.laserplan.geometry.bim.BimCopies
+import com.personal.laserplan.geometry.bim.BimSectionKind
+import com.personal.laserplan.geometry.bim.BimPartKind
+import com.personal.laserplan.geometry.bim.BimWallTypeId
+import com.personal.laserplan.geometry.bim.BimOpeningStyleId
+import com.personal.laserplan.geometry.bim.BimSlabTypeId
+import com.personal.laserplan.geometry.bim.BimSectionTypeId
+import com.personal.laserplan.geometry.bim.BimPartTypeId
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import com.personal.laserplan.geometry.bim.partTypeId
 import com.personal.laserplan.geometry.bim.BimCeiling
 import com.personal.laserplan.geometry.bim.BimTiling
 import com.personal.laserplan.geometry.bim.BimFinishGeometry
@@ -43,7 +61,9 @@ private fun String.number(): Double? = trim().replace(',', '.').toDoubleOrNull()
  * ningún objeto con ficha.
  */
 @Composable
-internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewModel, onMore: () -> Unit) {
+internal fun BimSelectionCard(
+    state: BimEditorUiState, viewModel: BimEditorViewModel, canGroup: Boolean = true, onMore: () -> Unit
+) {
     val opening = state.selectedOpeningId?.let(state.document::opening)
     val wall = state.selectedWallId?.let(state.document::wall)
     val slab = state.selectedSlabId?.let(state.document::slab)
@@ -51,10 +71,11 @@ internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewM
     val foundation = state.selectedFoundation
     val close = { viewModel.selectWall(null) }
     when {
+        state.group != null -> BimGroupCard(viewModel)
         opening != null -> OpeningCard(state, opening, viewModel, onMore, close)
         wall != null -> WallCard(state, wall, viewModel, onMore, close)
-        slab != null -> SlabCard(slab, viewModel, onMore, close)
-        element != null -> ElementCard(state, element, viewModel, onMore, close)
+        slab != null -> SlabCard(state, slab, viewModel, onMore, close)
+        element != null -> ElementCard(state, element, viewModel, canGroup, onMore, close)
         foundation != null -> BimCompactCard(
             foundation, BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close,
             onHide = viewModel::hideSelection
@@ -100,6 +121,14 @@ private fun WallCard(
             }
         },
         onMore = onMore, onClose = onClose, onDelete = viewModel::deleteSelection,
+        actions = {
+            val types = state.document.wallTypes()
+            if (types.isNotEmpty()) BimCardType(
+                listOf<Pair<String?, String>>(null to "Genérico") +
+                    types.sortedBy { it.name.lowercase() }.map { it.id.value to it.name },
+                wall.typeId?.value
+            ) { id -> viewModel.chooseWallType(id?.let(::BimWallTypeId)) }
+        },
         warning = trimmed?.let { "Se corta a ${Math.round(it)} mm. " + TRIMMED_WALL_WARNING }
     )
 }
@@ -143,12 +172,23 @@ private fun OpeningCard(
                 )
             }
         },
-        onMore = onMore, onClose = onClose, onDelete = viewModel::deleteSelection
+        onMore = onMore, onClose = onClose, onDelete = viewModel::deleteSelection,
+        actions = {
+            val styles = state.document.openingStyles().filter { it.category == opening.type }
+            if (styles.isNotEmpty()) BimCardType(
+                listOf<Pair<String?, String>>(null to "Sin tipo") +
+                    styles.sortedBy { it.name.lowercase() }.map { it.id.value to it.name },
+                opening.styleId?.value
+            ) { id -> viewModel.chooseOpeningStyle(opening.type, id?.let(::BimOpeningStyleId)) }
+            var copying by remember { mutableStateOf(false) }
+            BimCardAction("Copiar", "card-copy") { copying = true }
+            if (copying) BimCopyDialog(viewModel) { copying = false }
+        }
     )
 }
 
 @Composable
-private fun SlabCard(slab: BimSlab, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit) {
+private fun SlabCard(state: BimEditorUiState, slab: BimSlab, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit) {
     val initial = listOf(formatMillimeters(slab.thicknessMm), formatMillimeters(slab.topOffsetMm))
     BimCompactCard(
         onHide = viewModel::hideSelection,
@@ -158,7 +198,15 @@ private fun SlabCard(slab: BimSlab, viewModel: BimEditorViewModel, onMore: () ->
             BimCompactField("Cota superior", initial[1], "slab-top-field")
         ),
         apply = { texts -> viewModel.updateSelectedSlab(texts[0].number(), texts[1].number()) },
-        onMore = onMore, onClose = onClose
+        onMore = onMore, onClose = onClose,
+        actions = {
+            val types = state.document.slabTypes()
+            if (types.isNotEmpty()) BimCardType(
+                listOf<Pair<String?, String>>(null to "Genérico") +
+                    types.sortedBy { it.name.lowercase() }.map { it.id.value to it.name },
+                slab.typeId?.value
+            ) { id -> viewModel.assignSlabType(id?.let(::BimSlabTypeId)) }
+        }
     )
 }
 
@@ -270,7 +318,7 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
 
 @Composable
 private fun ElementCard(
-    state: BimEditorUiState, element: BimBuildingElement, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit
+    state: BimEditorUiState, element: BimBuildingElement, viewModel: BimEditorViewModel, canGroup: Boolean, onMore: () -> Unit, onClose: () -> Unit
 ) {
     val measures = measures(element)
     val initial = measures.map { formatMillimeters(it.value) }
@@ -296,6 +344,15 @@ private fun ElementCard(
         },
         onMore = onMore, onClose = onClose,
         onTurn = if (turnable) viewModel::turnSelectedElement else null,
+        actions = {
+            ElementType(state, element, viewModel)
+            if (BimCopies.copyable(element)) {
+                var copying by remember { mutableStateOf(false) }
+                BimCardAction("Copiar", "card-copy") { copying = true }
+                if (copying) BimCopyDialog(viewModel) { copying = false }
+                if (canGroup) BimCardAction("Varios", "card-group") { viewModel.startGroup() }
+            }
+        },
         onDelete = viewModel::deleteSelection,
         note = built?.let { "Altura en obra: " + formatMillimeters(it) + " mm" }
             ?: finishNote(state.document, element)
@@ -304,6 +361,41 @@ private fun ElementCard(
             ?: (element as? BimRailing)?.let { BimMetalwork.notes(it).ifEmpty { null } }
             ?: (element as? BimGate)?.let { "Ancho: " + formatMillimeters(it.widthMm) + " mm" }
     )
+}
+
+/** Botón de tipo del objeto, si su clase tiene tipos guardados en el proyecto. */
+@Composable
+private fun ElementType(state: BimEditorUiState, element: BimBuildingElement, viewModel: BimEditorViewModel) {
+    val section = when (element) {
+        is BimColumn -> BimSectionKind.COLUMN
+        is BimBeam -> BimSectionKind.BEAM
+        else -> null
+    }
+    val part = when (element) {
+        is BimStair -> BimPartKind.STAIR
+        is BimRailing -> BimPartKind.RAILING
+        is BimGate -> BimPartKind.GATE
+        is BimCeiling -> BimPartKind.CEILING
+        is BimTiling -> BimPartKind.TILING
+        else -> null
+    }
+    val types = when {
+        section != null -> state.document.sectionTypes().filter { it.kind == section }.map { it.id.value to it.name }
+        part != null -> state.document.partTypes().filter { it.kind == part }.map { it.id.value to it.name }
+        else -> emptyList()
+    }
+    if (types.isEmpty()) return
+    val current = when (element) {
+        is BimColumn -> element.typeId?.value
+        is BimBeam -> element.typeId?.value
+        else -> element.partTypeId?.value
+    }
+    BimCardType(
+        listOf<Pair<String?, String>>(null to "Sin tipo") + types.sortedBy { it.second.lowercase() }, current
+    ) { id ->
+        if (section != null) viewModel.assignSectionType(id?.let(::BimSectionTypeId))
+        else viewModel.assignPartType(id?.let(::BimPartTypeId))
+    }
 }
 
 /** Medición de un acabado: superficie vista. */

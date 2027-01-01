@@ -62,7 +62,9 @@ internal fun BimCompactCard(
     onDelete: (() -> Unit)? = null,
     onHide: ((alike: Boolean) -> Unit)? = null,
     warning: String? = null,
-    note: String? = null
+    note: String? = null,
+    /** Botones de tipo, copiar y elegir varios. */
+    actions: (@Composable () -> Unit)? = null
 ) {
     val initial = fields.map { it.text }
     var texts by remember(id, initial) { mutableStateOf(initial) }
@@ -109,6 +111,7 @@ internal fun BimCompactCard(
                 }
             }
         }
+        if (actions != null) BimCardActions(actions)
         if (note != null) {
             Text(
                 note, color = MaterialTheme.colorScheme.onSurfaceVariant,

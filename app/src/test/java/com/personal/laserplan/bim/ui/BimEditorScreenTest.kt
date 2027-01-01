@@ -723,6 +723,22 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun theCardOfAColumnOffersCopyingAndChoosingSeveral() {
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.COLUMN)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectElement(viewModel.state.document.elements().single().id)
+        }
+        composeRule.onNodeWithTag("card-copy").assertIsDisplayed()
+        composeRule.onNodeWithTag("card-group").performClick()
+        composeRule.onNodeWithTag("group-count").assertTextContains("1 elegido", substring = true)
+        composeRule.onNodeWithTag("group-end").performClick()
+        composeRule.onNodeWithTag("group-count").assertDoesNotExist()
+    }
+
+    @Test
     fun aWallOpensCompactOnTheFirstTapAndFullOnTheSecond() {
         composeRule.runOnIdle {
             val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor

@@ -20,6 +20,8 @@ import com.personal.laserplan.geometry.bim.BimOpeningPlacement
  */
 fun BimEditorViewModel.grabAt(point: BimPoint2, toleranceMm: Double): Boolean {
     dragTarget = null
+    // Eligiendo varios, el dedo solo desplaza el plano.
+    if (state.group != null) return false
     if (state.storageError != null || state.migrationRequired || outsideOpenView(point)) return false
     val draggingTools = setOf(
         BimEditorTool.SELECT, BimEditorTool.COLUMN, BimEditorTool.STAIR,

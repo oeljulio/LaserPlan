@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.endGroup
 import com.personal.laserplan.bim.presentation.draggedDistanceMm
 import com.personal.laserplan.bim.presentation.toggleTwoFingerUndo
 import androidx.compose.material3.Checkbox
@@ -242,6 +243,8 @@ fun BimEditorScreen(
         split = false
         camera3d = setup.camera
     }
+    // Elegir varios es cosa de una planta concreta: al cambiar de planta o pasar a 3D se termina.
+    LaunchedEffect(view3d, state.activeLevelId) { viewModel.endGroup() }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
@@ -872,9 +875,11 @@ fun BimEditorScreen(
                     }
                     val foundation = state.selectedFoundation?.takeIf { !view3d || unopened }
                     val hasCard = unopened && (state.selectedOpeningId != null || state.selectedWallId != null ||
-                        state.selectedSlabId != null || state.selectedElementId != null) || foundation != null
+                        state.selectedSlabId != null || state.selectedElementId != null) || foundation != null ||
+                        // Eligiendo varios no queda nada seleccionado, pero su ficha sigue.
+                        selecting && state.group != null
                     if (hasCard) {
-                        BimSelectionCard(state, viewModel) {
+                        BimSelectionCard(state, viewModel, canGroup = !view3d) {
                             when {
                                 state.selectedFoundation != null -> editingFoundation = true
                                 view3d -> {

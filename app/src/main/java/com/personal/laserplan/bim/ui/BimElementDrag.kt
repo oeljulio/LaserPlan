@@ -258,6 +258,19 @@ internal fun DrawScope.drawElementDrag(state: BimEditorUiState, ink: Color) {
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
         )
     }
+    state.group.orEmpty().mapNotNull(state.document::element).filter { it.levelId == state.activeLevelId }
+        .forEach { element ->
+            BimElementPlacement.rings(element).forEach { ring ->
+                val path = Path()
+                ring.forEachIndexed { index, point ->
+                    val at = screen(point)
+                    if (index == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
+                }
+                path.close()
+                drawPath(path, ink.copy(alpha = 0.3f))
+                drawPath(path, ink, style = Stroke(width = 4.dp.toPx()))
+            }
+        }
     state.elementPreview?.let { element ->
         BimElementPlacement.rings(element).forEach { ring ->
             val path = Path()
