@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import com.personal.laserplan.bim.plan.BimSheetRenderer
 import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.bim.presentation.hiddenIds
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimPlanKind
 import com.personal.laserplan.geometry.bim.BimPlanSettings
