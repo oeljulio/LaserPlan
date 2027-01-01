@@ -8,9 +8,9 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 
 - Herramienta «Etiqueta» en Planos para puertas, ventanas, pilares y recintos: «Una» (se toca el elemento, se arrastra y se suelta), «Todas», «Línea» opcional y código editable.
 - Códigos: puertas PT y ventanas V (los del cuadro de carpintería, que deja de usar P para puertas), pilares su nombre, recintos nombre y superficie. Los huecos iguales comparten código.
-- La etiqueta sigue al elemento y sustituye en láminas a la marca o rótulo automático. Formato nativo 42, solo si hay etiquetas.
+- Las plantas no rotulan solas puertas, ventanas ni recintos: solo se ven las etiquetas puestas, que siguen al elemento y se mueven, editan y borran (también tocándolas con Seleccionar). Los nombres de recinto se ven además con la herramienta Recinto, y el aviso «sin cerrar» se mantiene. Las plantas de cimentación y estructura conservan sus nombres. Formato nativo 42, solo si hay etiquetas.
 - La flecha de pendiente ya existía en la planta de cubiertas en detalle Bajo.
-- Verificación: `7acc317`, CI 53206026964 correcta, firma comprobada.
+- Verificación: `371adf1`, CI 53207961764 correcta, firma comprobada.
 
 ## Unificación de vistas, entrega 1 (en `main`; aprobada el 2027-01-01)
 
