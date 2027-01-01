@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.graphics.PathEffect
+import com.personal.laserplan.geometry.bim.BimBuildingElement
+import com.personal.laserplan.geometry.bim.BimOpening
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -117,30 +120,57 @@ internal class Bim3DMove private constructor(
     }
 }
 
-/** Silueta en el suelo de la planta de lo que se está arrastrando en 3D. */
+/**
+ * En el suelo de la planta: de dónde viene lo que se arrastra (a trazos), dónde va a quedar
+ * y con qué se está alineando.
+ */
 internal fun DrawScope.draw3DMove(state: BimEditorUiState, camera: BimOrbitCamera, ink: Color) {
     val elevation = state.document.level(state.activeLevelId)?.elevationMm ?: return
     fun screen(point: BimPoint2) = camera
         .project(BimPoint3(point.xMm, point.yMm, elevation), size.width.toDouble(), size.height.toDouble())
         ?.let { Offset(it.first.toFloat(), it.second.toFloat()) }
-    fun line(a: BimPoint2, b: BimPoint2) {
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+    val before = ink.copy(alpha = 0.6f)
+    fun line(a: BimPoint2, b: BimPoint2, color: Color = ink, width: Float = 3f, effect: PathEffect? = null) {
         val from = screen(a) ?: return
         val to = screen(b) ?: return
-        drawLine(ink, from, to, 3.dp.toPx())
+        drawLine(color, from, to, width.dp.toPx(), pathEffect = effect)
+    }
+    fun rings(element: BimBuildingElement, color: Color, effect: PathEffect?) =
+        BimElementPlacement.rings(element).forEach { ring ->
+            ring.indices.forEach { line(ring[it], ring[(it + 1) % ring.size], color, 3f, effect) }
+        }
+    state.elementGuides.forEach { (a, b) ->
+        line(a, b, GUIDE, 2f, dashes)
+        listOf(a, b).forEach { point -> screen(point)?.let { drawCircle(GUIDE, 5.dp.toPx(), it) } }
     }
     state.elementPreview?.let { element ->
-        BimElementPlacement.rings(element).forEach { ring ->
-            ring.indices.forEach { line(ring[it], ring[(it + 1) % ring.size]) }
+        state.document.element(element.id)?.let { original ->
+            rings(original, before, dashes)
+            line(BimElementPlacement.centre(original), BimElementPlacement.centre(element), before, 1f)
         }
+        rings(element, ink, null)
     }
-    state.wallDrag?.let { line(it.start, it.end) }
+    state.wallDrag?.let {
+        line(
+            BimPoint2(it.start.xMm - it.moveX, it.start.yMm - it.moveY),
+            BimPoint2(it.end.xMm - it.moveX, it.end.yMm - it.moveY), before, 3f, dashes
+        )
+        line(it.start, it.end)
+    }
     state.openingPreview?.let { opening ->
-        val host = state.document.wall(opening.hostWallId) ?: return@let
-        val a = state.document.node(host.startNodeId)?.position ?: return@let
-        val b = state.document.node(host.endNodeId)?.position ?: return@let
-        fun at(distance: Double) = (distance / a.distanceTo(b)).let { t ->
-            BimPoint2(a.xMm + (b.xMm - a.xMm) * t, a.yMm + (b.yMm - a.yMm) * t)
+        fun span(value: BimOpening, color: Color, effect: PathEffect?) {
+            val host = state.document.wall(value.hostWallId) ?: return
+            val a = state.document.node(host.startNodeId)?.position ?: return
+            val b = state.document.node(host.endNodeId)?.position ?: return
+            fun at(distance: Double) = (distance / a.distanceTo(b)).let { t ->
+                BimPoint2(a.xMm + (b.xMm - a.xMm) * t, a.yMm + (b.yMm - a.yMm) * t)
+            }
+            line(at(value.offsetFromStartMm), at(value.offsetFromStartMm + value.widthMm), color, 5f, effect)
         }
-        line(at(opening.offsetFromStartMm), at(opening.offsetFromStartMm + opening.widthMm))
+        state.document.opening(opening.id)?.let { span(it, before, dashes) }
+        span(opening, ink, null)
     }
 }
+
+private val GUIDE = Color(0xFF12B76A)

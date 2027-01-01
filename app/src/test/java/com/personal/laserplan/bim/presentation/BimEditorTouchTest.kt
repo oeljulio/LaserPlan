@@ -45,6 +45,26 @@ class BimEditorTouchTest {
     }
 
     @Test
+    fun theDistanceAWallWasDraggedCanBeTyped() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 0.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 0.0))
+        editor.setTool(BimEditorTool.SELECT)
+        editor.selectWall(editor.state.document.walls().single().id)
+        fun height() = editor.state.document.nodes().map { it.position.yMm }.distinct().single()
+
+        editor.dragWallHandle(BimWallHandle.MIDDLE, 0.0, 700.0)
+        editor.dropWallHandle()
+        assertEquals(700.0, height(), 1e-6)
+        assertEquals(700.0, editor.editableMove()!!.distanceMm, 1e-6)
+        editor.setMoveDistance(1000.0)
+        assertEquals(1000.0, height(), 1e-6)
+        editor.undo()
+        assertNull(editor.editableMove())
+    }
+
+    @Test
     fun twoFingersCancelWhatIsStartedOrUndoAndCanBeSwitchedOff() {
         val editor = editor()
         editor.setTool(BimEditorTool.COLUMN)

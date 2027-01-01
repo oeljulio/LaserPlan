@@ -67,7 +67,11 @@ fun BimEditorViewModel.dropWallHandle() {
     state = state.copy(wallDrag = null)
     val (a, b) = state.selectedWallAxis() ?: return
     if (drag.handle == BimWallHandle.MIDDLE) {
-        if (hypot(drag.moveX, drag.moveY) > 0.0) moveSelectedWall(drag.moveX, drag.moveY)
+        if (hypot(drag.moveX, drag.moveY) > 0.0) {
+            val revision = state.document.revision
+            moveSelectedWall(drag.moveX, drag.moveY)
+            if (state.document.revision != revision) rememberWallMove(drag.moveX, drag.moveY)
+        }
     } else if (drag.valueMm != a.distanceTo(b)) {
         setWallFaceLength(drag.valueMm, a.distanceTo(b), drag.handle == BimWallHandle.START)
     }

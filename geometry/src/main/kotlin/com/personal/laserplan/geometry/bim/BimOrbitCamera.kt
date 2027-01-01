@@ -188,6 +188,30 @@ data class BimOrbitCamera(
         return null
     }
 
+    /**
+     * Si el dedo está sobre alguno de [ids], o a [tolerancePx] de él. Solo mira sus triángulos,
+     * así que sirve para decidir al empezar un gesto sin recorrer todo el modelo.
+     */
+    fun touches(
+        scene: BimScene, ids: Set<String>, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double,
+        tolerancePx: Double
+    ): Boolean {
+        if (ids.isEmpty() || widthPx <= 0.0 || heightPx <= 0.0) return false
+        val own = scene.copy(
+            meshes = scene.meshes.filter { it.elementId in ids },
+            openingVolumes = scene.openingVolumes.filter { it.elementId in ids }
+        )
+        if (own.meshes.isEmpty() && own.openingVolumes.isEmpty()) return false
+        if (hit(own, xPx, yPx, widthPx, heightPx) != null) return true
+        return (1..3).any { ring ->
+            val radius = tolerancePx * ring / 3.0
+            (0 until 12).any { step ->
+                val angle = Math.PI * step / 6.0
+                hit(own, xPx + radius * cos(angle), yPx + radius * sin(angle), widthPx, heightPx) != null
+            }
+        }
+    }
+
     private fun intersect(origin: V, direction: V, a: V, b: V, c: V): Double? {
         val e1 = b - a
         val e2 = c - a
