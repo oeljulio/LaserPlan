@@ -154,36 +154,47 @@ internal object Bim3WallJoins {
     }
 
     /**
-     * Une todos los muros del nodo a la vez. Si no se puede porque difieren en altura
-     * o en grosor, se unen primero los principales (los más altos y, a igualdad, los
-     * más gruesos) y los demás mueren contra sus caras.
+     * Une los muros del nodo. Si dos muros principales (los más altos y, a igualdad,
+     * los más gruesos) forman esquina, la cierran ellos y los demás mueren contra sus
+     * caras. En los demás casos se unen todos a la vez y, si no se puede, por jerarquía.
      */
     private fun join(incident: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+        val principal = principal(incident)
+        if (principal != null && principal.size == 2 &&
+            cosine(principal[0], principal[1]) in -ACUTE_COSINE..ACUTE_COSINE &&
+            byRank(incident, principal, polygons)
+        ) return
         val cuts = cuts(incident)
-        if (cuts != null) {
-            fun cut(source: Map<BimWallId, List<Corner>>): Map<BimWallId, List<Corner>> {
-                val result = incident.associate { it.wall.wallId to source.getValue(it.wall.wallId) }
-                    .toMutableMap()
-                cuts.forEach {
-                    val id = it.arm.wall.wallId
-                    result[id] = clip(result.getValue(id), it, if (it.arm.atStart) 3 else 1)
-                }
-                return result
-            }
-            // La prolongación exterior solo vale si, tras los cortes, todo sigue convexo.
-            val closed = cut(outerCorner(incident, polygons))
-            polygons.putAll(if (closed.values.all(::convex)) closed else cut(polygons))
+        if (cuts == null) {
+            if (principal != null) byRank(incident, principal, polygons)
             return
         }
-        val principal = principal(incident) ?: return
+        fun cut(source: Map<BimWallId, List<Corner>>): Map<BimWallId, List<Corner>> {
+            val result = incident.associate { it.wall.wallId to source.getValue(it.wall.wallId) }
+                .toMutableMap()
+            cuts.forEach {
+                val id = it.arm.wall.wallId
+                result[id] = clip(result.getValue(id), it, if (it.arm.atStart) 3 else 1)
+            }
+            return result
+        }
+        // La prolongación exterior solo vale si, tras los cortes, todo sigue convexo.
+        val closed = cut(outerCorner(incident, polygons))
+        polygons.putAll(if (closed.values.all(::convex)) closed else cut(polygons))
+    }
+
+    /** Une primero [principal] y lleva los demás contra sus caras; falso si no pudo hacerse. */
+    private fun byRank(
+        incident: List<Arm>, principal: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>
+    ): Boolean {
         // Un muro solo cede sitio a otro que lo cubre de abajo arriba.
         val bottom = principal.maxOf { it.wall.bottomMm }
         val top = principal.minOf { it.wall.topMm }
-        if (incident.any { it.wall.bottomMm < bottom || it.wall.topMm > top }) return
+        if (incident.any { it.wall.bottomMm < bottom || it.wall.topMm > top }) return false
         val result = LinkedHashMap(polygons)
         if (principal.size >= 3) join(principal, result)
         else if (principal.size == 2) corner(principal.sortedBy { it.wall.wallId.value }, result)
-        if (!principal.all { keeps(it, principal, polygons, result) }) return
+        if (!principal.all { keeps(it, principal, polygons, result) }) return false
         for (other in incident.filter { it !in principal }) {
             val previous = result.getValue(other.wall.wallId)
             butt(other, principal, result)
@@ -191,6 +202,7 @@ internal object Bim3WallJoins {
             if (!keeps(other, principal, polygons, result)) result[other.wall.wallId] = previous
         }
         incident.forEach { polygons[it.wall.wallId] = result.getValue(it.wall.wallId) }
+        return true
     }
 
     /** Verdadero si lo que ocupaba [arm] sigue ocupado por él o por un muro principal. */
