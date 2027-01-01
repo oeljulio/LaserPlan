@@ -1,6 +1,6 @@
 # LaserPlan — Estado del proyecto
 
-Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
+Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
@@ -23,6 +23,24 @@ CI `53185730574` (#716) correcta sobre `8d8505b`: pruebas, lint y APK Debug con 
 Limitaciones: Medio y Alto aún se ven igual (entrega 2); alzados solo de consulta, sin acotado manual;
 en cubiertas solo se eligen las del nivel más alto con cubierta; la cimentación solo se puede poner en
 la planta más baja; las vistas 3D todavía no van a láminas.
+
+## Rango «Desde, Corte, Hasta», cubiertas y menús (misma rama, sin unir; pendiente de probar)
+
+CI `53191164348` (#718) correcta sobre `bc9ec0f`: pruebas, lint y APK Debug con la firma de siempre.
+Sustituye lo dicho arriba sobre los botones de corte.
+
+- Cada planta nace con su rango. El botón «Corte 1,20 m» (o «Rango» en cubiertas y cimentación) abre un
+  alzado táctil con «Desde», «Corte» y «Hasta», sin cruces entre ellas, números exactos y «Restablecer».
+- Lo que queda sobre «Desde» o bajo «Hasta» no se dibuja ni se selecciona; si el rango se cambió a mano,
+  un aviso lo cuenta y lo recupera. La cimentación deja de enseñar muros que arrancan sobre el suelo.
+- Vistas con alturas propias: formato de láminas 10. Sin cambiarlas se escribe como antes.
+- Cubiertas en Medio y Alto: superficies con color y un tono por faldón, sin contornos ni anotaciones.
+  Bajo sigue siendo el plano técnico.
+- Menú de niveles: Cubiertas, plantas con su cota y Cimentación. Fuera «Bajar/Subir», «Vistas y planos…»
+  y «Plano de corte» del menú ⋮.
+
+Limitaciones: las alturas puestas a mano son fijas respecto al suelo de su planta (solo lo automático
+sigue a las referencias); el color de las cubiertas es solo de pantalla, las láminas no cambian.
 
 ## Fase 2, forma de las piezas: pendientes de azotea, entrega 1 (en `main`; probada por el usuario el 2027-01-01)
 
