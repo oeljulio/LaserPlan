@@ -7,7 +7,6 @@ import com.personal.laserplan.geometry.bim.BimCotaChains
 import com.personal.laserplan.geometry.bim.BimDimensionAnchor
 import com.personal.laserplan.geometry.bim.BimDimensions
 import com.personal.laserplan.geometry.bim.BimPoint2
-import com.personal.laserplan.geometry.bim.BimViewPick
 import com.personal.laserplan.geometry.bim.BimWallDimensions
 import com.personal.laserplan.geometry.bim.BimWallId
 import com.personal.laserplan.geometry.bim.BimWallRuns
@@ -24,7 +23,7 @@ internal sealed interface BimCotaTarget {
 }
 
 /**
- * Sobre un elemento se acota el elemento; en una esquina, junto a una cara o en el vacío,
+ * Sobre un elemento o cerca de él se acota el elemento; en una esquina o en el vacío,
  * un punto. Con una cota por puntos empezada, todo toque es un punto.
  */
 internal fun BimEditorViewModel.cotaTarget(point: BimPoint2, toleranceMm: Double): BimCotaTarget {
@@ -37,11 +36,8 @@ internal fun BimEditorViewModel.cotaTarget(point: BimPoint2, toleranceMm: Double
         (elementAt(point, toleranceMm, false) as? BimColumn)?.let { return BimCotaTarget.Column(it.id) }
         if (exact == null) {
             openingAt(point, toleranceMm)?.let { return BimCotaTarget.Opening(it.id) }
-            wallAt(point, toleranceMm)?.let { wall ->
-                val a = state.document.node(wall.startNodeId)!!.position
-                val b = state.document.node(wall.endNodeId)!!.position
-                if (BimViewPick.distance(point, a, b) <= wall.thicknessMm / 2.0) return BimCotaTarget.Wall(wall.id)
-            }
+            // Con el dedo el grosor de un muro son pocos píxeles: vale todo lo que alcance el toque.
+            wallAt(point, toleranceMm)?.let { return BimCotaTarget.Wall(it.id) }
         }
     }
     return BimCotaTarget.Point(

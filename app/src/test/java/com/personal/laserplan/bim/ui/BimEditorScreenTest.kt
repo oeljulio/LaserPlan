@@ -429,7 +429,8 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
             viewModel.setTool(BimEditorTool.DIMENSION)
-            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            // El dedo no acierta dentro del muro: 200 mm al lado también lo acota.
+            viewModel.onCanvasTap(BimPoint2(1500.0, 200.0))
             assertEquals(1, viewModel.state.document.draftingItems().size)
             // Tocarlo otra vez no repite la cota.
             viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
