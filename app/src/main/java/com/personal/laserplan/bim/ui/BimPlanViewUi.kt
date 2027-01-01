@@ -131,6 +131,30 @@ internal fun DrawScope.drawPlanBelow(
     }
 }
 
+/** El color de cada clase de pieza en el 3D, para que la planta de cubiertas se vea igual. */
+private fun surfaceInk(kind: BimMeshKind): Color = when (kind) {
+    BimMeshKind.SLAB -> Color(0.76f, 0.73f, 0.68f)
+    BimMeshKind.ROOF, BimMeshKind.UPSTAND -> Color(0.73f, 0.42f, 0.30f)
+    BimMeshKind.COLUMN, BimMeshKind.STAIR, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL, BimMeshKind.FOOTING,
+    BimMeshKind.RAILING, BimMeshKind.BEAM -> Color(0.62f, 0.64f, 0.68f)
+    BimMeshKind.DRAINAGE, BimMeshKind.DOOR, BimMeshKind.SHUTTER -> Color(0.66f, 0.49f, 0.33f)
+    BimMeshKind.TILING, BimMeshKind.WINDOW -> Color(0.45f, 0.70f, 0.90f)
+    else -> Color(0.86f, 0.87f, 0.89f)
+}
+
+/** El edificio visto desde arriba con superficies opacas: cada faldón con su tono. */
+internal fun DrawScope.drawPlanSurfaces(state: BimEditorUiState, view: BimPlanView, primary: Color) {
+    view.below.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        val selected = piece.id != null &&
+            (piece.id == state.selectedSlabId?.value || piece.id == state.selectedElementId?.value)
+        val base = surfaceInk(piece.kind)
+        drawPath(path, Color(base.red * piece.tone, base.green * piece.tone, base.blue * piece.tone))
+        if (selected) drawPath(path, primary.copy(alpha = 0.30f))
+        drawPath(path, if (selected) primary else INK.copy(alpha = 0.55f), style = Stroke(if (selected) 3f else 1f))
+    }
+}
+
 /** Zapatas y riostras, a rayas bajo el suelo. */
 internal fun DrawScope.drawPlanFoundation(state: BimEditorUiState, view: BimPlanView) {
     val dashes = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))

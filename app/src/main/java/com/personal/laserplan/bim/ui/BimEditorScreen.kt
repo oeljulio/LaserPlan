@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.material3.FilledTonalButton
+import com.personal.laserplan.geometry.bim.BimViewRanges
+import com.personal.laserplan.geometry.bim.BimRangeKind
+import com.personal.laserplan.bim.presentation.setViewRange
+import com.personal.laserplan.bim.presentation.rangeTarget
 import com.personal.laserplan.bim.presentation.setOpeningType
 import com.personal.laserplan.geometry.bim.BimViewDetail
 import com.personal.laserplan.geometry.bim.BimRoof
@@ -209,15 +214,15 @@ fun BimEditorScreen(
     val hostColor = MaterialTheme.colorScheme.tertiary
     // Representación derivada; si fallara, el muro se sigue viendo macizo.
     /** Una región se dibuja cortada si alguno de sus muros cruza el plano. */
-    var cutDialog by remember { mutableStateOf(false) }
+    var rangeOpen by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
-    var viewsOpen by rememberSaveable { mutableStateOf(false) }
     // Corte y detalle de la pantalla de planta: la proyección es siempre la del mismo modelo.
     var planCut by rememberSaveable { mutableStateOf(BimPlanCut.LEVEL) }
     var planDetail by rememberSaveable { mutableStateOf(BimViewDetail.MEDIUM) }
     val lowestLevel = state.document.levels().minByOrNull { it.elevationMm }
     val chooseCut: (BimPlanCut) -> Unit = { chosen ->
         planCut = chosen
+        rangeOpen = false
         when (chosen) {
             BimPlanCut.LEVEL -> Unit
             BimPlanCut.FOUNDATION -> lowestLevel?.let { viewModel.goToLevel(it.id) }
@@ -238,6 +243,25 @@ fun BimEditorScreen(
         view3d = true
     }
     var split by rememberSaveable { mutableStateOf(false) }
+    // Rango «Desde, Corte, Hasta» de la planta que se ve.
+    val rangeTarget = state.rangeTarget(
+        when (planCut) {
+            BimPlanCut.LEVEL -> BimRangeKind.PLAN
+            BimPlanCut.ROOFS -> BimRangeKind.ROOFS
+            BimPlanCut.FOUNDATION -> BimRangeKind.FOUNDATION
+        },
+        viewModel.openDrawingView()
+    )
+    val rangeNeeded = rangeOpen || rangeTarget.kind == BimRangeKind.FOUNDATION ||
+        rangeTarget.range.topMm != null || rangeTarget.range.bottomMm != null
+    val rangeInfo = rememberRangeInfo(state.document, rangeNeeded)
+    val rangeHidden = remember(state.document, rangeTarget, rangeInfo, rangeNeeded, view3d, split) {
+        if (!rangeNeeded || rangeInfo == null || (view3d && !split)) emptySet()
+        else BimViewRanges.hidden(
+            state.document, rangeTarget.kind, rangeTarget.levelId, rangeTarget.range, rangeInfo.extents
+        )
+    }
+    LaunchedEffect(rangeHidden) { viewModel.setRangeHidden(rangeHidden) }
     var timings3d by rememberSaveable { mutableStateOf(false) }
     // Se conservan al pasar de 2D a 3D y al revés.
     val host3d = rememberBim3DHost(viewModel)
@@ -259,7 +283,6 @@ fun BimEditorScreen(
     val errorColor = MaterialTheme.colorScheme.error
     val inkColor = MaterialTheme.colorScheme.onSurface
 
-    if (viewsOpen) BimViewsDialog(viewModel, general3d) { viewsOpen = false }
 
     // Declarado antes que los demás: Atrás deja primero la herramienta y después la vista.
     BackHandler(enabled = state.openView != null) { viewModel.closeView() }
@@ -357,7 +380,7 @@ fun BimEditorScreen(
                 if (openView == null) projectBar(
                     if (planCut == BimPlanCut.LEVEL) state.document.level(state.activeLevelId)?.name else planCut.title
                 ) { close ->
-                    BimLevelMenu(state, viewModel, close, { close(); viewsOpen = true }, planCut, chooseCut)
+                    BimLevelMenu(state, viewModel, close, planCut, chooseCut)
                 }
                 else Text("Vista: ${openView.name}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
@@ -392,10 +415,6 @@ fun BimEditorScreen(
                     DropdownMenuItem(
                         text = { Text("Visibilidad") },
                         onClick = { menuOpen = false; visibilityOpen = true }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Plano de corte") },
-                        onClick = { menuOpen = false; cutDialog = true }
                     )
                     if (openView == null) DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
@@ -449,31 +468,6 @@ fun BimEditorScreen(
             }
 
         if (scheduleOpen) BimRoomSchedule(state, roomFaces) { scheduleOpen = false }
-        if (cutDialog) {
-            var text by remember { mutableStateOf(state.cutHeightMm.toInt().toString()) }
-            AlertDialog(
-                onDismissRequest = { cutDialog = false },
-                title = {
-                    Text("Plano de corte · " + (viewModel.openDrawingView()?.name
-                        ?: state.document.level(state.activeLevelId)?.name.orEmpty()))
-                },
-                text = {
-                    BimNumberField(
-                        value = text, onValueChange = { text = it },
-                        label = { Text("Altura sobre el suelo (mm)") },
-                        modifier = Modifier.testTag("cut-height")
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        viewModel.setCutHeight(text.trim().replace(',', '.').toDoubleOrNull() ?: 0.0)
-                        cutDialog = false
-                    }) { Text("Aplicar") }
-                },
-                dismissButton = { TextButton(onClick = { cutDialog = false }) { Text("Cancelar") } }
-            )
-        }
-
         // Si la ficha tapa lo tocado, la planta se desplaza para que se siga viendo.
         val clearance = with(LocalDensity.current) { 80.dp.toPx() }
         val selectionKey = state.selectedWallId?.value ?: state.selectedOpeningId?.value
@@ -553,7 +547,11 @@ fun BimEditorScreen(
             } else {
             val cut = if (state.openView == null) planCut else BimPlanCut.LEVEL
             val planState = rememberPlanView(
-                if (cut == BimPlanCut.FOUNDATION) state.copy(viewCutHeightMm = FOUNDATION_CUT_MM) else state, plans
+                if (cut != BimPlanCut.FOUNDATION) state else state.copy(
+                    viewCutHeightMm = rangeTarget.range.cutMm
+                        ?: BimViewRanges.foundationCutMm(state.document, rangeTarget.levelId)
+                ),
+                plans
             )
             val planView = planState.view
             val openDrawing = viewModel.openDrawingView()
@@ -562,6 +560,8 @@ fun BimEditorScreen(
             val showRooms = cut == BimPlanCut.LEVEL && viewScreen == null
             val roofScreen = viewScreen?.takeIf { it.view.kind == BimViewKind.ROOF }
             val symbols = viewScreen?.takeIf { it.view.isSymbolic }
+            // En Medio y Alto las cubiertas son superficies, sin anotaciones ni contornos a rayas.
+            val solidRoofs = roofScreen != null && roofScreen.view.detail != BimViewDetail.LOW
             (planState.error
                 ?: LAYERS_FAILED.takeIf { planView?.layersFailed == true }
                 ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
@@ -703,7 +703,8 @@ fun BimEditorScreen(
 
                 if (roofScreen != null) {
                     roofScreen.roofs?.takeIf { !roofScreen.view.isRoofSymbols }?.let {
-                        drawPlanBelow(state, it, surfaceColor, primaryColor, BimRoofView.floorMm(state.document))
+                        if (solidRoofs) drawPlanSurfaces(state, it, primaryColor)
+                        else drawPlanBelow(state, it, surfaceColor, primaryColor, BimRoofView.floorMm(state.document))
                     }
                 } else if (symbols == null) planView?.let {
                     drawPlanBelow(state, it, surfaceColor, primaryColor)
@@ -768,7 +769,7 @@ fun BimEditorScreen(
                         )
                     }
                 } else {
-                    drawSheetItems(state, viewScreen.items, viewScreen.view.scale.toDouble())
+                    if (!solidRoofs) drawSheetItems(state, viewScreen.items, viewScreen.view.scale.toDouble())
                     (if (symbols != null) planView else roofScreen?.roofs)?.let {
                         drawPlanSelection(state, it, primaryColor, selectedSegments)
                     }
@@ -786,7 +787,7 @@ fun BimEditorScreen(
                     )
                 }
                 drawElementDrag(state, primaryColor)
-                drawOutlines(state, viewModel, textMeasurer, primaryColor)
+                drawOutlines(state, viewModel, textMeasurer, primaryColor, own = !solidRoofs)
                 state.separatorStart?.let {
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
@@ -916,17 +917,65 @@ fun BimEditorScreen(
                     BimViewBar(viewModel, onSheet)
                     BimHiddenEye(state, viewModel, { visibilityOpen = true })
                 }
-                openDrawing?.takeIf { it.kind == BimViewKind.ARCHITECTURE }?.let { view ->
-                    BimDetailChooser(view.detail) { chosen -> viewModel.changeView { it.copy(detail = chosen) } }
-                }
+                openDrawing?.takeIf { it.kind == BimViewKind.ARCHITECTURE || it.kind == BimViewKind.ROOF }
+                    ?.let { view ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            BimRangeButton(
+                                if (view.kind == BimViewKind.ROOF) BimPlanCut.ROOFS else BimPlanCut.LEVEL,
+                                state.cutHeightMm
+                            ) { viewModel.selectWall(null); rangeOpen = true }
+                            BimDetailChooser(view.detail) { chosen ->
+                                viewModel.changeView { it.copy(detail = chosen) }
+                            }
+                        }
+                    }
             }
             else Row(
                 Modifier.align(Alignment.TopStart).padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
             ) {
-                BimCutChooser(planCut, state.cutHeightMm, chooseCut) { planCut = BimPlanCut.LEVEL; cutDialog = true }
+                BimRangeButton(planCut, state.cutHeightMm) { viewModel.selectWall(null); rangeOpen = true }
                 BimDetailChooser(planDetail) { planDetail = it }
                 BimHiddenEye(state, viewModel, { visibilityOpen = true })
+            }
+            if (rangeInfo != null && aimFinger == null && dragFinger == null) {
+                val missing = BimViewRanges.missing(
+                    state.document, rangeTarget.kind, rangeTarget.levelId, rangeTarget.range, rangeInfo.extents
+                )
+                if (rangeOpen) {
+                    val level = state.document.level(rangeTarget.levelId)
+                    BimRangePanel(
+                        "Rango · " + (openDrawing?.name
+                            ?: if (planCut == BimPlanCut.LEVEL) level?.name.orEmpty() else planCut.title),
+                        rangeTarget,
+                        BimViewRanges.automatic(
+                            state.document, rangeTarget.kind, rangeTarget.levelId, state.generalCutHeightMm,
+                            rangeInfo.extents
+                        ),
+                        level?.elevationMm ?: 0.0,
+                        state.document.levels().map { it.name to it.elevationMm },
+                        rangeInfo.boxes,
+                        onChange = { viewModel.setViewRange(rangeTarget, it) },
+                        onClose = { rangeOpen = false },
+                        modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f).padding(
+                            start = 6.dp, end = 6.dp,
+                            bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 4.dp
+                        )
+                    )
+                }
+                if (missing.isNotEmpty()) FilledTonalButton(
+                    onClick = {
+                        viewModel.setViewRange(
+                            rangeTarget,
+                            BimViewRanges.including(
+                                state.document, rangeTarget.levelId, rangeTarget.range, missing, rangeInfo.extents
+                            )
+                        )
+                    },
+                    modifier = Modifier.align(Alignment.TopStart).zIndex(1f)
+                        .padding(start = 6.dp, top = if (state.openView != null) 112.dp else 60.dp)
+                        .heightIn(min = 48.dp).testTag("range-missing")
+                ) { Text(missingLabel(state.document, missing)) }
             }
             BimPickChip(
                 state, viewModel,

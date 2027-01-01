@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.test.hasText
+import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimSheetSet
 import com.personal.laserplan.geometry.bim.BimPrintZone
 import com.personal.laserplan.geometry.bim.BimViewKind
@@ -566,19 +568,38 @@ class BimEditorScreenTest {
     @Test
     fun theSamePlanChangesItsCutAndItsDetailWithoutOpeningViews() {
         fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
-        composeRule.onNodeWithTag("plan-cut").performClick()
-        composeRule.onNodeWithText("Cimentación (bajo el suelo)").performClick()
-        composeRule.onNodeWithText("Cimentación ▾").assertIsDisplayed()
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("menu-foundation").performClick()
+        composeRule.onNodeWithText("Rango").assertIsDisplayed()
         composeRule.onNodeWithTag("plan-detail").performClick()
         composeRule.onNodeWithText("Bajo").performClick()
         composeRule.onNodeWithText("Detalle: Bajo ▾").assertIsDisplayed()
-        composeRule.onNodeWithTag("plan-cut").performClick()
-        composeRule.onNodeWithText("Cubiertas (desde arriba)").performClick()
-        composeRule.onNodeWithText("Cubiertas ▾").assertIsDisplayed()
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("menu-roofs").performClick()
+        composeRule.onNodeWithText("Rango").assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(null, editor().state.openView)
             assertEquals(0, editor().sheets.views.size)
         }
+    }
+
+    @Test
+    fun theFoundationPlanLeavesOutTheWallsThatStandAboveIt() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+        }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("menu-foundation").performClick()
+        val wall = { viewModel.state.document.walls().single().id.value }
+        composeRule.waitUntil(5_000) { wall() in viewModel.state.rangeHidden }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNode(hasText("Nivel 0 · ", substring = true)).performClick()
+        composeRule.waitUntil(5_000) { viewModel.state.rangeHidden.isEmpty() }
     }
 
     @Test
@@ -653,20 +674,13 @@ class BimEditorScreenTest {
             viewModel.addLevel(copyWalls = false)
             viewModel.goToLevel(viewModel.state.document.levels().minBy { it.elevationMm }.id)
         }
-        composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("level-up").performClick()
-        composeRule.runOnIdle {
-            assertEquals(
-                viewModel.state.document.levels().maxBy { it.elevationMm }.id, viewModel.state.activeLevelId
-            )
+        fun choose(level: BimLevel) {
+            composeRule.onNodeWithTag("level-current").performClick()
+            composeRule.onNode(hasText(level.name + " · ", substring = true)).performClick()
+            composeRule.runOnIdle { assertEquals(level.id, viewModel.state.activeLevelId) }
         }
-        composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("level-down").performClick()
-        composeRule.runOnIdle {
-            assertEquals(
-                viewModel.state.document.levels().minBy { it.elevationMm }.id, viewModel.state.activeLevelId
-            )
-        }
+        choose(viewModel.state.document.levels().maxBy { it.elevationMm })
+        choose(viewModel.state.document.levels().minBy { it.elevationMm })
     }
 
     @Test

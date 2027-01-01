@@ -26,11 +26,8 @@ import java.util.Locale
 
 /** Por dónde se corta la proyección del modelo en la pantalla de planta. */
 internal enum class BimPlanCut(val title: String) {
-    LEVEL("Planta"), ROOFS("Planta de cubiertas"), FOUNDATION("Planta de cimentación")
+    LEVEL("Planta"), ROOFS("Cubiertas"), FOUNDATION("Cimentación")
 }
-
-/** Altura de corte sobre la planta más baja con la que aparece lo que hay bajo el suelo. */
-internal const val FOUNDATION_CUT_MM = -50.0
 
 private const val WORK_ID = "work-screen"
 
@@ -72,24 +69,14 @@ private fun Chooser(label: String, tag: String, items: List<Pair<String, () -> U
     }
 }
 
-/** Botón del corte de la planta. */
+/** Botón del corte y el rango de la planta: abre el alzado con sus tres alturas. */
 @Composable
-internal fun BimCutChooser(cut: BimPlanCut, heightMm: Double, onCut: (BimPlanCut) -> Unit, onHeight: () -> Unit) {
-    val height = String.format(Locale("es"), "%.2f m", heightMm / 1000.0)
-    Chooser(
-        when (cut) {
-            BimPlanCut.LEVEL -> "Corte $height"
-            BimPlanCut.ROOFS -> "Cubiertas"
-            BimPlanCut.FOUNDATION -> "Cimentación"
-        },
-        "plan-cut",
-        listOf(
-            "Planta (corte a $height)" to { onCut(BimPlanCut.LEVEL) },
-            "Cubiertas (desde arriba)" to { onCut(BimPlanCut.ROOFS) },
-            "Cimentación (bajo el suelo)" to { onCut(BimPlanCut.FOUNDATION) },
-            "Otra altura de corte…" to onHeight
-        )
-    )
+internal fun BimRangeButton(cut: BimPlanCut, heightMm: Double, onOpen: () -> Unit) {
+    val label = if (cut == BimPlanCut.LEVEL)
+        "Corte " + String.format(Locale("es"), "%.2f m", heightMm / 1000.0) else "Rango"
+    FilledTonalButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp).testTag("plan-cut")) {
+        Text(label)
+    }
 }
 
 /** Botón del nivel de detalle. */

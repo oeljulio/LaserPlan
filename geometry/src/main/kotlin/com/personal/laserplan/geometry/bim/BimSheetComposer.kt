@@ -91,7 +91,8 @@ object BimSheetComposer {
         val settings = BimPlanSettings(
             BimPaper.A1, view.scale, view.walls == BimWallDrawing.HATCHED, view.tags, false, walls, true, textScales
         )
-        val hidden = view.hidden(document)
+        val built = lazy { scene ?: BimSceneBuilder.build(document) }
+        val hidden = view.unseen(document) { built.value }
         val shown = projection.copy(drafting = projection.drafting.filter {
             (it !is BimDimensionLine && it !is BimDraftingText) || (view.showsNote(it.id.value, owned) &&
                 // La cota de algo oculto se oculta con ello.
@@ -103,7 +104,8 @@ object BimSheetComposer {
             document, shown, settings, cutHeightMm, view.name,
             BimPrintView(view.name, settings, view.hiddenCategories, view.zone, hidden, view.rotationDegrees),
             BimTitleBlock(), kind, if (view.zone == null) emptySet() else view.draftingIds,
-            projected = view.kind == BimViewKind.ARCHITECTURE && view.detail != BimViewDetail.LOW, scene = scene
+            projected = view.kind == BimViewKind.ARCHITECTURE && view.detail != BimViewDetail.LOW,
+            scene = if (built.isInitialized()) built.value else scene
         )
         // Una planta sin muros (un sótano solo con pilares, la cimentación) no es un fallo.
         val withWalls = view.kind != BimViewKind.FOUNDATION &&
@@ -503,7 +505,7 @@ object BimSheetComposer {
                 it.typeId?.let(document::slabType)?.use == BimSlabUse.ROOF
             }
         ) return placeholder("No hay cubiertas.")
-        val hidden = view.hidden(document)
+        val hidden = view.unseen(document) { scene }
         val model = BimProjectedDrawing.items(
             document, BimRoofView.plan(document, hidden, scene), BimRoofView.floorMm(document), view.hiddenCategories
         ) + BimRoofView.notes(document, view.scale.toDouble(), hidden)
