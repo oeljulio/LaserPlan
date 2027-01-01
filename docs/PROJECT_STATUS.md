@@ -26,7 +26,7 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Visibilidad y plano de corte (rama `bim/3d-visibilidad`, sin unir; pendiente de prueba en el móvil)
+## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
 
 - «Visibilidad»: plantas enteras, ejes y niveles en 3D, y lista de lo ocultado a mano con «Mostrar» por fila.
 - Botón «Caja» en 3D para mostrar u ocultar la caja sin quitar el recorte.
