@@ -456,13 +456,20 @@ object BimSceneBuilder {
                     // Una cubierta apoyada por debajo del muro no lo recrece. Un muro de altura
                     // automática que solo asoma dentro del espesor del faldón sí llega a ella.
                     val fixed = document.wall(BimWallId(wallId))?.fixedHeight != false
+                    // Un muro de altura fija que se queda por debajo (un peto) no crece hasta ella.
+                    if (fixed && support > top + 1.0) continue
                     if (support < top - 1.0 && (fixed || top > support + roofDepth + 1.0)) continue
                     val raised = ArrayList<BimPoint3>()
                     val from = edges.size
                     val joins = ArrayList<Seam>()
+                    // Solo le quitan sitio los pilares que suben más que el muro: el que
+                    // acaba bajo el zuncho deja el recrecido entero encima.
+                    val rising = columns.filter {
+                        nodes.cap(it) != null || (passing(it, ringBeams) ?: it.top) > top + 1.0
+                    }.map { it.footprint }
                     for (face in faces) {
                         val open = BimRoomGeometry.common(outline, face.ring)
-                            .flatMap { BimRoomGeometry.minus(it, covered) }.map { it.first() }
+                            .flatMap { BimRoomGeometry.minus(it, covered + rising) }.map { it.first() }
                         for (piece in open) {
                             if (piece.all { support + face.heightAt(it) <= top + 1.0 }) continue
                             val beamsAbove = nodeSoffits.filter { soffit ->
@@ -577,11 +584,32 @@ object BimSceneBuilder {
                         for (face in faces) {
                             if (flat) {
                                 val range = BimStoreys.resistantRange(document, element.typeId, vertical)
-                                layered(
-                                    face.ring, cuts, base, base + vertical, base + range.first,
-                                    base + range.second, allColumns, beams + drainRecesses(document, level.id, element),
-                                    resistant, triangles, edges
-                                )
+                                val recesses = beams + drainRecesses(document, level.id, element)
+                                // El forjado llega al borde y se ve como hormigón; lo de encima
+                                // es la cubierta, que con peto muere contra él.
+                                val structural = structureTop(document, element) ?: 0.0
+                                if (structural > 0.01) {
+                                    val slab = ArrayList<BimPoint3>()
+                                    layered(
+                                        face.ring, cuts, base, base + structural, base + range.first,
+                                        base + structural, allColumns, recesses, resistant, slab, edges
+                                    )
+                                    meshes += BimMesh(element.id.value, BimMeshKind.SLAB, slab)
+                                }
+                                val within = if (element.parapetMm > 0.0) {
+                                    BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
+                                } else listOf(face.ring)
+                                if (vertical - structural > 0.01) {
+                                    // La resistente ya está anotada si se dibujó arriba.
+                                    val from = if (structural > 0.01) base + structural else base + range.first
+                                    val to = if (structural > 0.01) base + structural else base + range.second
+                                    for (inside in within) {
+                                        layered(
+                                            inside, cuts, base + structural, base + vertical,
+                                            from, to, allColumns, recesses, resistant, triangles, edges
+                                        )
+                                    }
+                                }
                             } else {
                                 // Como en obra: un pilar que acaba bajo la teja muere dentro del
                                 // faldón; solo lo atraviesa el que asoma por encima donde está.
@@ -675,18 +703,23 @@ object BimSceneBuilder {
                         if (element.form == BimRoofForm.FLAT && element.parapetMm > 0.0) {
                             val parapet = ArrayList<BimPoint3>()
                             val roofTop = base + vertical
+                            // El peto arranca del forjado y las capas mueren contra él; su
+                            // altura se sigue midiendo desde la cara de arriba de la cubierta.
+                            val structural = structureTop(document, element) ?: vertical
+                            val support = base + structural
+                            val height = element.parapetMm + vertical - structural
                             for (face in faces) {
                                 val finish = element.parapetFinish
                                 if (finish != null) {
                                     meshes += BimParapetGeometry.meshes(
-                                        element, finish, face.ring, face.ring, upper, { roofTop },
-                                        element.parapetMm, edges
+                                        element, finish, face.ring, face.ring, upper, { support },
+                                        height, edges
                                     )
                                     continue
                                 }
                                 val inner = BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
                                 for (rings in BimRoomGeometry.minus(face.ring, inner + upper)) {
-                                    solid(rings, { roofTop }, { roofTop + element.parapetMm }, parapet, edges)
+                                    solid(rings, { support }, { roofTop + element.parapetMm }, parapet, edges)
                                 }
                             }
                             if (parapet.isNotEmpty()) {
@@ -745,11 +778,15 @@ object BimSceneBuilder {
             val triangles = ArrayList<BimPoint3>()
             val from = edges.size
             // Solo lo que ocupa su sitio: lo demás lo trocearía con rayas sin cortarlo.
-            // El zuncho que queda por debajo de la cabeza del pilar muere contra él.
-            val cutting = (ringBeams.filter { span.top <= it.top + 1.0 } + resistant + beams)
+            // Como en obra: el zuncho que llega bajo lo que cubre el pilar pasa continuo sobre
+            // él; el que queda más bajo (un peto, un muro corto) muere contra sus caras.
+            val cutting = (ringBeams.filter { span.under <= it.top + 1.0 } + resistant + beams)
                 .filter { overlapsBox(it.footprint, span.footprint) }
             val cap = nodes.cap(span)
-            val end = cap?.from ?: span.top
+            // Bajo un zuncho que pasa por encima el pilar acaba entero, también lo que
+            // sobresalga del muro: el zuncho no queda cortado por delante.
+            val over = passing(span, ringBeams)
+            val end = cap?.from ?: over ?: span.top
             val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < end - 0.01 } +
                 span.base + end).distinct().sorted()
             for ((low, high) in levels.zipWithNext()) {
@@ -857,9 +894,9 @@ object BimSceneBuilder {
             bands.getOrPut(base to top) { ArrayList() } +=
                 BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
         }
-        // El recrecido bajo cubierta cuenta con toda la planta: las vigas lo limitan allí.
-        BimRoomGeometry.minus(outline, columns.map { it.footprint })
-            .forEach { wallTops += Triple(wall.id.value, it.first(), top) }
+        // El recrecido bajo cubierta cuenta con toda la planta: las vigas lo limitan allí y
+        // los pilares, cuando ya se sabe hasta dónde llegan.
+        wallTops += Triple(wall.id.value, outline, top)
         // Aristas propias de la parte que queda bajo una viga.
         for (soffit in beamsOver) {
             for (below in BimRoomGeometry.common(outline, soffit.ring)) {
@@ -949,7 +986,7 @@ object BimSceneBuilder {
         val beamBottom = wall.ringBeam?.let { maxOf(base, top - it.heightMm) } ?: top
         val beam = ArrayList<BimPoint3>()
         if (beamBottom < top) {
-            val taller = columns.filter { it.top > top + 1.0 }.map { it.footprint }
+            val taller = columns.filter { it.under > top + 1.0 }.map { it.footprint }
             for (rings in BimRoomGeometry.minus(outline, taller)) {
                 bands.getOrPut(beamBottom to top) { ArrayList() } +=
                     BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
@@ -1032,7 +1069,7 @@ object BimSceneBuilder {
             fun span(low: Double, high: Double) {
                 if (minOf(high, beamBottom) > low) body(low, minOf(high, beamBottom))
                 if (high > maxOf(low, beamBottom)) {
-                    val taller = columns.filter { it.top > top + 1.0 }.map { Band(it.footprint, it.base, it.top) }
+                    val taller = columns.filter { it.under > top + 1.0 }.map { Band(it.footprint, it.base, it.top) }
                     addWall(beam, piece, maxOf(low, beamBottom), high, beams + taller)
                 }
             }
@@ -1191,6 +1228,20 @@ object BimSceneBuilder {
             }
     }
 
+    /** Altura sobre su base a la que acaba el forjado de una cubierta; nulo si no tiene. */
+    private fun structureTop(document: BimDocument, roof: BimRoof): Double? {
+        if (roof.typeId?.let(document::slabType)?.layers?.any { it.isResistant } != true) return null
+        return BimStoreys.resistantRange(
+            document, roof.typeId, roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
+        ).second
+    }
+
+    /** Cara inferior del zuncho que pasa continuo sobre el pilar [span]; nulo si ninguno. */
+    private fun passing(span: BimStoreys.ColumnSpan, ringBeams: List<Band>): Double? = ringBeams.filter {
+        span.under <= it.top + 1.0 && it.base > span.base + 1.0 && it.base < span.under - 1.0 &&
+            BimRoomGeometry.common(span.footprint, it.footprint).isNotEmpty()
+    }.minOfOrNull { it.base }
+
     private fun layered(
         ring: List<BimPoint2>, cuts: List<List<BimPoint2>>, bottom: Double, top: Double,
         low: Double, high: Double, columns: List<BimStoreys.ColumnSpan>, beams: List<Band>, resistant: MutableList<Band>,
@@ -1213,7 +1264,10 @@ object BimSceneBuilder {
             return
         }
         // Las aristas salen del volumen entero, sin rayas entre franjas.
-        pieces.forEach { solid(it, { bottom }, { top }, ArrayList(), edges) }
+        val outline = ArrayList<BimPoint3>()
+        pieces.forEach { solid(it, { bottom }, { top }, ArrayList(), outline) }
+        // Sobre la capa resistente no hay borde donde el acabado rodea un pilar o un muro.
+        edges += BimEdgeClip.outside(outline, bands.filter { it.first >= high - 0.01 })
         for ((a, b, around) in bands) {
             for (piece in BimRoomGeometry.minus(ring, cuts + around)) {
                 solid(piece, { a }, { b }, triangles, ArrayList())

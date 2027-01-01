@@ -44,13 +44,33 @@ class Bim3AdversarialCorpusTest {
                 box(wall, it.offset.toLong(), (it.offset + it.width).toLong(), sill, sill + it.height.toLong())
             }
         }
-        // Esquinas: dos muros perpendiculares de igual extensión cierran la muesca.
+        // Esquinas: dos muros perpendiculares de igual extensión cierran la muesca. Con más
+        // muros en el nodo, la cierran los dos principales (los más altos y, a igualdad, los
+        // más gruesos) si cubren de abajo arriba a los demás.
+        fun principal(set: List<TestWall>): List<TestWall>? {
+            val top = set.maxOf { it.base + it.height }
+            val tallest = set.filter { it.base + it.height == top }
+            val high = tallest.filter { wall -> wall.base == tallest.minOf { it.base } }
+            if (high.size < set.size) return high
+            val thickest = set.filter { wall -> wall.thickness == set.maxOf { it.thickness } }
+            return thickest.takeIf { it.size < set.size }
+        }
         val notches = walls.flatMap { listOf((it.x0 to it.y0) to it, (it.x1 to it.y1) to it) }
             .groupBy({ it.first }, { it.second }).mapNotNull { (node, incident) ->
-                if (incident.size != 2) return@mapNotNull null
-                val (a, b) = incident
-                val horizontal = incident.singleOrNull { it.y0 == it.y1 } ?: return@mapNotNull null
-                val vertical = incident.singleOrNull { it.x0 == it.x1 } ?: return@mapNotNull null
+                val pair = if (incident.size <= 2) incident else {
+                    var main = principal(incident) ?: return@mapNotNull null
+                    val covers = incident.all { other ->
+                        other.base >= main.maxOf { it.base } &&
+                            other.base + other.height <= main.minOf { it.base + it.height }
+                    }
+                    if (!covers) return@mapNotNull null
+                    while (main.size > 2) main = principal(main) ?: return@mapNotNull null
+                    main
+                }
+                if (pair.size != 2) return@mapNotNull null
+                val (a, b) = pair
+                val horizontal = pair.singleOrNull { it.y0 == it.y1 } ?: return@mapNotNull null
+                val vertical = pair.singleOrNull { it.x0 == it.x1 } ?: return@mapNotNull null
                 if (a.base != b.base || a.height != b.height) return@mapNotNull null
                 val x = node.first.toLong()
                 val y = node.second.toLong()

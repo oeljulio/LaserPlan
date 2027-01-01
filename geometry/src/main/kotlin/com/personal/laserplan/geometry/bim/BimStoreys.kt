@@ -15,7 +15,11 @@ object BimStoreys {
      * Pilar con su base y remate absolutos. Las capas resistentes que cruza se
      * le descuentan al dibujarlo: ahí el forjado pasa continuo.
      */
-    data class ColumnSpan(val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double)
+    data class ColumnSpan(
+        val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double,
+        /** Cara inferior de lo que lo cubre: los zunchos que llegan hasta ella pasan por encima. */
+        val under: Double = top
+    )
 
     /** Forjado o cubierta que remata un pilar: cara inferior, cara resistente y acabado. */
     /** [untyped]: forjado sin tipo, que para una viga es resistente en todo su canto. */
@@ -77,6 +81,14 @@ object BimStoreys {
             else structuralDepth(document, roof.typeId, roof.thicknessMm)
         return Cover(support, support + depth, support + roof.thicknessMm)
     }
+
+    /** Cara inferior del forjado con tipo de [level] bajo [at]; nulo si no lo hay. */
+    private fun floorSoffit(
+        document: BimDocument, level: BimLevel, at: BimPoint2, shellsOf: (BimLevelId) -> List<List<BimPoint2>>
+    ): Double? = document.slabs().filter { it.levelId == level.id && it.typeId != null }.firstOrNull { slab ->
+        val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shellsOf(level.id), slab.location).orEmpty() }
+        ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), at) != null
+    }?.let { level.elevationMm + it.topOffsetMm - it.thicknessMm }
 
     /**
      * Cara superior resistente del forjado de [level] bajo [at]: allí acaba un pilar y
@@ -266,8 +278,10 @@ object BimStoreys {
                 ?.takeIf { automatic || (nominal >= it.bottom - 1.0 && nominal <= it.top + 50.0) }
             val floorOf = { id: BimLevelId -> own.getOrPut(id) { shells(document, id) } }
             // Con otro pilar encima, acaba donde ese arranca: en la estructura, no en el piso terminado.
-            val joint = next(document, level)?.takeIf { automatic && stacked(document, it, column) }
-                ?.let { floorStructure(document, it, column.location, floorOf) }
+            val over = next(document, level)?.takeIf { automatic && stacked(document, it, column) }
+            val joint = over?.let { floorStructure(document, it, column.location, floorOf) }
+            val soffit = over?.let { floorSoffit(document, it, column.location, floorOf) } ?: cover?.bottom
+            val top = joint ?: cover?.structure ?: nominal
             ColumnSpan(
                 column, BimBuildingGeometry.footprint(column),
                 // Sobre cimentación el pilar baja hasta la cara superior de la zapata.
@@ -279,7 +293,7 @@ object BimStoreys {
                     level.elevationMm - (strip?.topMm ?: data.footingTopMm ?: data.underMm)
                 }
                     ?: floorStructure(document, level, column.location, floorOf) ?: level.elevationMm,
-                joint ?: cover?.structure ?: nominal
+                top, minOf(soffit ?: top, top)
             )
         }
     }

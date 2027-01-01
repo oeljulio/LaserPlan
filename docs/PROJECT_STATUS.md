@@ -26,6 +26,25 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Nudo pilar-zuncho y maqueta de uniones (en `main`; probado en el móvil)
+
+- El zuncho que llega bajo el forjado o la cubierta pasa continuo y el pilar, también lo que sobresale del muro, acaba bajo él. Solo cambia el dibujo: alturas y volúmenes de la ficha, igual.
+- Un zuncho más bajo que la cabeza del pilar (peto) sigue muriendo contra sus caras.
+- `BimBenchyTest` genera la maqueta de uniones (proyecto importable) y deja el archivo en su salida.
+
+### Petos y uniones (aprobado el 2027-01-01)
+- Albardilla con 10° hacia la cubierta (CTE DB-HS 1, 2.3.3.7) y goterón a 2 cm del paramento; la altura del peto se mide al borde alto. Alternativa «Enfoscado», sin vuelo. Predeterminado: albardilla en petos nuevos; los petos sin remate existentes no cambian. Formato 40 solo si se usa «Enfoscado».
+- Cubierta plana: el forjado se dibuja como hormigón, el peto arranca de él y las capas mueren contra el peto.
+- Uniones: los dos muros principales (más altos; a igualdad, más gruesos) cierran su esquina y los demás mueren contra sus caras, solo si no se pierde volumen. La referencia de volumen de `Bim3AdversarialCorpusTest` incorpora esa regla.
+- Verificado: CI #701 (run 53151344246, commit `024f4f2`) en verde, firma correcta. Incluye el cierre del muro bajo cubierta sobre el pilar (visto en el móvil el 2027-01-01) y del peto bajo que subía por la esquina hasta el tejado. Probado en el móvil y unido a `main` el 2027-01-01.
+
+## Pie del pilar y solera (en `main`; aprobado el 2027-01-01)
+
+- El solado y el mortero ya no dejan una lámina sin espesor delante de muros y pilares, ni una raya a cota de piso terminado que los cruce.
+- La solera usa los contornos de muro con la unión recortada: ya no asoma en el chaflán.
+- Pendiente de decidir: junta perimetral de 3 cm en la solera (no modelada).
+- Verificado en CI #703 (`a3138ff`); probado en el móvil por el usuario; unido a main el 2027-01-01.
+
 ## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
 
 - «Visibilidad»: plantas enteras, ejes y niveles en 3D, y lista de lo ocultado a mano con «Mostrar» por fila.
