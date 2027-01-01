@@ -119,6 +119,7 @@ class BimEditorTouchTest {
     fun wallsArePointedOnTheFloorIn3dAndChainAsInPlan() {
         val editor = editor()
         editor.setTool(BimEditorTool.WALL)
+        if (!editor.state.chainWalls) editor.toggleChainWalls()
         editor.aimWallAt(BimPoint2(0.0, 0.0), 100.0, 100.0)
         editor.aimWallAt(null, 100.0, 100.0)
         assertNull(editor.state.previewPoint)
