@@ -4,6 +4,18 @@ Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
+## Fase 2, forma de las piezas: pendientes de azotea, entrega 1 (rama `bim/pendientes-azotea`, sin unir; pendiente de prueba en el móvil)
+
+- Ficha de la cubierta plana: «Pendientes automáticas», con la pendiente del paño más largo (2 %) y el
+  hormigón en el sumidero (30 mm). La losa no cambia; la capa `hormigon-pendientes` pasa a espesor variable
+  hasta un borde a nivel. 3D y sección. Formato 41 (solo si se activa).
+- Recogen agua los sumideros (varios, con limatesa) o un canalón solo. Sin ellos, o sin capa de pendientes,
+  la cubierta sigue plana y se avisa. Avisos de paño > 5 % y sumidero a menos de 500 mm.
+- Peto, barandilla, remonte y umbrales se miden desde el pavimento que resulta. Las bajantes de los
+  sumideros se ajustan en el mismo paso.
+- Falta: planta de cubiertas con flechas y limas (entrega 2). Sin cubrir: canaletas, entrantes que no se ven
+  desde el sumidero, juntas de dilatación y número de sumideros.
+
 ## Ramas
 
 `bim/forjado-sanitario` está unida a `main` (`a549917`), a petición del usuario; CI #639

@@ -557,6 +557,8 @@ object BimSceneBuilder {
                         // Una escalera que llega a la azotea abre su hueco en la cubierta plana.
                         // Donde hay planta encima no hay cubierta: queda solo la terraza.
                         val flat = element.form == BimRoofForm.FLAT
+                        // Con pendientes, la capa que las forma deja de tener grosor fijo.
+                        val falls = BimRoofSlopes.plan(document, element)
                         // Los canalones ocultos se abren en la cubierta: debajo queda solo su fondo.
                         val gutters = document.elements().filterIsInstance<BimDrainage>().filter {
                             it.part == BimDrainPart.GUTTER &&
@@ -599,16 +601,24 @@ object BimSceneBuilder {
                                 val within = if (element.parapetMm > 0.0) {
                                     BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
                                 } else listOf(face.ring)
-                                if (vertical - structural > 0.01) {
+                                // Hasta la cota del sumidero, capas a nivel; encima, los paños.
+                                val covering = vertical + if (falls.active) falls.shiftMm else 0.0
+                                if (covering - structural > 0.01) {
                                     // La resistente ya está anotada si se dibujó arriba.
                                     val from = if (structural > 0.01) base + structural else base + range.first
                                     val to = if (structural > 0.01) base + structural else base + range.second
                                     for (inside in within) {
                                         layered(
-                                            inside, cuts, base + structural, base + vertical,
+                                            inside, cuts, base + structural, base + covering,
                                             from, to, allColumns, recesses, resistant, triangles, edges
                                         )
                                     }
+                                }
+                                if (falls.active) {
+                                    slopes(
+                                        document, level, element, falls, within, cuts, base + covering,
+                                        allColumns, triangles, edges
+                                    )
                                 }
                             } else {
                                 // Como en obra: un pilar que acaba bajo la teja muere dentro del
@@ -697,17 +707,19 @@ object BimSceneBuilder {
                         }
                         if (flat) {
                             meshes += BimRoofDetails.meshes(
-                                document, level, element, faces.map { it.ring }, base + vertical, upper, edges
+                                document, level, element, faces.map { it.ring }, base + vertical, upper, edges, falls
                             )
                         }
                         if (element.form == BimRoofForm.FLAT && element.parapetMm > 0.0) {
                             val parapet = ArrayList<BimPoint3>()
-                            val roofTop = base + vertical
+                            // Con pendientes, la altura del peto se mide desde el punto más alto.
+                            val raised = if (falls.active) falls.edgeShiftMm else 0.0
+                            val roofTop = base + vertical + raised
                             // El peto arranca del forjado y las capas mueren contra él; su
                             // altura se sigue midiendo desde la cara de arriba de la cubierta.
                             val structural = structureTop(document, element) ?: vertical
                             val support = base + structural
-                            val height = element.parapetMm + vertical - structural
+                            val height = element.parapetMm + vertical + raised - structural
                             for (face in faces) {
                                 val finish = element.parapetFinish
                                 if (finish != null) {
@@ -1271,6 +1283,30 @@ object BimSceneBuilder {
         for ((a, b, around) in bands) {
             for (piece in BimRoomGeometry.minus(ring, cuts + around)) {
                 solid(piece, { a }, { b }, triangles, ArrayList())
+            }
+        }
+    }
+
+    /**
+     * Cuñas de hormigón de pendientes sobre la cota [from] del sumidero, paño a
+     * paño; no pisan huecos, pilares que las cruzan ni las cazoletas.
+     */
+    private fun slopes(
+        document: BimDocument, level: BimLevel, roof: BimRoof, falls: BimFallPlan,
+        within: List<List<BimPoint2>>, cuts: List<List<BimPoint2>>, from: Double,
+        columns: List<BimStoreys.ColumnSpan>, triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>
+    ) {
+        val crossing = columns.filter { it.base < from - 1.0 && it.top > from + 1.0 }.map { it.footprint }
+        val cages = document.elements().filterIsInstance<BimDrainage>()
+            .filter { it.part == BimDrainPart.DRAIN && it.levelId == level.id }
+            .map { BimDrainageGeometry.circle(it.location, it.diameterMm + BimDrainageGeometry.CAGE_GAP_MM) }
+        for (face in falls.faces) {
+            for (inside in within) {
+                for (part in BimRoomGeometry.common(inside, face.ring)) {
+                    for (rings in BimRoomGeometry.minus(part, cuts + crossing + cages)) {
+                        solid(rings, { from }, { from + face.heightAt(it) }, triangles, edges)
+                    }
+                }
             }
         }
     }

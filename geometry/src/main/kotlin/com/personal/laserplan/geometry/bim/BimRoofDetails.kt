@@ -31,7 +31,8 @@ object BimRoofDetails {
 
     internal fun meshes(
         document: BimDocument, level: BimLevel, roof: BimRoof, faces: List<List<BimPoint2>>, roofTop: Double,
-        upper: List<List<BimPoint2>>, edges: MutableList<BimPoint3>
+        upper: List<List<BimPoint2>>, edges: MutableList<BimPoint3>,
+        falls: BimFallPlan
     ): List<BimMesh> {
         val result = ArrayList<BimMesh>()
         val doors = exits(document, level, roof)
@@ -55,15 +56,28 @@ object BimRoofDetails {
                     }
                 }
                 strips.forEach { rings ->
-                    BimSceneBuilder.solid(rings, { roofTop }, { roofTop + roof.upstandMm }, triangles, edges)
+                    if (!falls.active) {
+                        BimSceneBuilder.solid(rings, { roofTop }, { roofTop + roof.upstandMm }, triangles, edges)
+                        return@forEach
+                    }
+                    // La lámina sube desde la superficie: se parte por paños para seguirlos.
+                    for (pane in falls.faces) {
+                        for (part in BimRoomGeometry.common(rings.first(), pane.ring)) {
+                            for (piece in BimRoomGeometry.minus(part, rings.drop(1))) {
+                                fun top(p: BimPoint2) = roofTop + falls.shiftMm + pane.heightAt(p)
+                                BimSceneBuilder.solid(piece, ::top, { top(it) + roof.upstandMm }, triangles, edges)
+                            }
+                        }
+                    }
                 }
             }
             if (triangles.isNotEmpty()) result += BimMesh(roof.id.value, BimMeshKind.UPSTAND, triangles)
         }
         if (roof.railingMm > roof.parapetMm) {
             val triangles = ArrayList<BimPoint3>()
-            val foot = roofTop + roof.parapetMm
-            val rail = roofTop + roof.railingMm
+            val floor = roofTop + if (falls.active) falls.edgeShiftMm else 0.0
+            val foot = floor + roof.parapetMm
+            val rail = floor + roof.railingMm
             for (face in faces) {
                 for (outer in BimRoomGeometry.inset(face, 50.0)) {
                     val inner = BimRoomGeometry.inset(outer, RAIL_MM)
