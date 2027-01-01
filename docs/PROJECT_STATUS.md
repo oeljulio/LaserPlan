@@ -4,6 +4,23 @@ Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
+## Unificación de vistas, entrega 1 (rama `bim/vistas-unificadas`, sin unir; pendiente de probar)
+
+CI `53182130547` (#714) correcta sobre `f696214`: pruebas, lint y APK Debug con la firma de siempre.
+
+- Lista «Vistas y planos»: automáticas (plantas, cubiertas, cimentación, estructura por nivel, cuatro
+  alzados con nombre según el norte, cuadros, emplazamiento, 3D general) y las del usuario. Láminas
+  ofrece las mismas, salvo las 3D.
+- Nivel de detalle por vista: Bajo (símbolos de plano), Medio y Alto (proyección del modelo). Los muros
+  (macizo, capas, trama) se eligen aparte en Bajo. Formato de láminas 9; los archivos anteriores abren
+  en Bajo y sus láminas se ven igual.
+- La pantalla y la lámina se dibujan con el mismo código en Bajo, cimentación, estructura y cubiertas.
+- Arco de apertura al colocar o elegir una puerta batiente sobre el modelo.
+
+Limitaciones: Medio y Alto aún se ven igual (entrega 2); alzados solo de consulta, sin acotado manual;
+en cubiertas solo se eligen las del nivel más alto con cubierta; la cimentación solo se puede poner en
+la planta más baja; las vistas 3D todavía no van a láminas.
+
 ## Fase 2, forma de las piezas: pendientes de azotea, entrega 1 (en `main`; probada por el usuario el 2027-01-01)
 
 - Ficha de la cubierta plana: «Pendientes automáticas», con la pendiente del paño más largo (2 %) y el
