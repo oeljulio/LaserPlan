@@ -1,5 +1,9 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.heightIn
@@ -78,13 +82,25 @@ internal fun BimMoveChip(viewModel: BimEditorViewModel, modifier: Modifier = Mod
     }
 }
 
-/** Distancia recorrida mientras el dedo arrastra. */
+/**
+ * Medidas de lo que el dedo está haciendo. Ocupa la barra superior, que en ese momento
+ * no se usa: así no tapa ni el plano ni la lupa, y la mano no la oculta.
+ */
 @Composable
-internal fun BimDragReadout(distanceMm: Double, modifier: Modifier = Modifier) {
-    Surface(tonalElevation = 6.dp, shape = MaterialTheme.shapes.small, modifier = modifier) {
-        Text(
-            "Desplazado " + millimetres(distanceMm) + " mm", Modifier.padding(8.dp).testTag("drag-distance"),
-            style = MaterialTheme.typography.labelLarge
-        )
+internal fun BimLiveBar(lines: List<String>, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+        Column(
+            Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            lines.forEachIndexed { index, line ->
+                Text(
+                    line, maxLines = 2, textAlign = TextAlign.Center,
+                    style = if (index == 0) MaterialTheme.typography.titleMedium
+                    else MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.testTag("live-$index")
+                )
+            }
+        }
     }
 }

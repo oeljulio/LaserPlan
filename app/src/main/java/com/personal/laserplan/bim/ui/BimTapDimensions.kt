@@ -52,9 +52,9 @@ private class BimTapDimension(
     val from: Offset,
     val to: Offset,
     val valueMm: Double,
-    val apply: (Double) -> Unit,
     /** Puntos medidos, cuando la cota se dibuja apartada de ellos. */
-    val origin: Pair<Offset, Offset>? = null
+    val origin: Pair<Offset, Offset>? = null,
+    val apply: (Double) -> Unit
 )
 
 private fun BimDimensionReference.shortLabel() = when (this) {
@@ -82,14 +82,14 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     val sideGap = with(LocalDensity.current) { 24.dp.toPx() }
 
     /** Separa la cota del muro, hacia el lado [side] de la línea de [from] a [to]. */
-    fun aside(from: BimPoint2, to: BimPoint2, side: Int): Pair<Offset, Offset> {
+    fun aside(from: BimPoint2, to: BimPoint2, side: Int, further: Float = 0f): Pair<Offset, Offset> {
         val a = screen(from)
         val b = screen(to)
         val length = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1f)
         // La pantalla invierte el eje Y, y con él la izquierda del modelo.
         val normal = Offset((b.y - a.y) / length, -(b.x - a.x) / length)
         // La etiqueta es más ancha que alta: junto a un muro vertical necesita más sitio.
-        val shift = normal * ((gap + sideGap * abs(normal.x)) * side)
+        val shift = normal * ((gap + sideGap * abs(normal.x) + further) * side)
         return a + shift to b + shift
     }
 
@@ -159,7 +159,9 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
             val left = opening.offsetFromStartMm
             val right = left + opening.widthMm
             fun dimension(tag: String, title: String, from: Double, to: Double, value: Double, apply: (Double) -> Unit) {
-                val (p, q) = aside(at(from), at(to), if (host.flipped) -1 else 1)
+                // La anchura va en una segunda línea: en huecos estrechos las cifras se pisan.
+                val further = if (tag == "dimension-width") referenceStep else 0f
+                val (p, q) = aside(at(from), at(to), if (host.flipped) -1 else 1, further)
                 dimensions += BimTapDimension(tag, title, p, q, value, apply)
             }
             dimension("dimension-before", "Distancia a la esquina", left - before, left, before) {
@@ -189,7 +191,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
                 val to = screen(centre)
                 dimensions += BimTapDimension("dimension-x", "Del centro a la cara, en horizontal",
                     Offset(from.x, bottom), Offset(to.x, bottom), value,
-                    { viewModel.moveSelectedElement((it - value) * side, 0.0) }, from to to)
+                    from to to) { viewModel.moveSelectedElement((it - value) * side, 0.0) }
             }
             nearestFace(rings, centre, horizontal = false)?.let { face ->
                 val value = abs(centre.yMm - face.yMm)
@@ -198,7 +200,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
                 val to = screen(centre)
                 dimensions += BimTapDimension("dimension-y", "Del centro a la cara, en vertical",
                     Offset(left, from.y), Offset(left, to.y), value,
-                    { viewModel.moveSelectedElement(0.0, (it - value) * side) }, from to to)
+                    from to to) { viewModel.moveSelectedElement(0.0, (it - value) * side) }
             }
         }
     }

@@ -265,6 +265,20 @@ fun BimEditorScreen(
                 viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
             }
         }
+        var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
+        BimSnapHaptics(state, aimFinger != null)
+        var dragFinger by remember { mutableStateOf<Offset?>(null) }
+        val live = if (aimFinger == null && dragFinger == null) emptyList() else listOfNotNull(
+            state.wallDrag?.let {
+                (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
+                    millimetres(abs(it.valueMm)) + " mm"
+            },
+            if (aimFinger != null) bimAimText(state)
+            else viewModel.draggedDistanceMm()?.let { "Desplazado " + millimetres(it) + " mm" },
+            state.openingPreview?.let { bimOpeningText(state.document, it) },
+            state.cornerHint?.takeIf { state.pendingWallStart != null }
+        )
+        Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val openView = viewModel.openDrawingView()
             Box(Modifier.weight(1f)) {
@@ -339,6 +353,8 @@ fun BimEditorScreen(
                 }
             }
         }
+        if (live.isNotEmpty()) BimLiveBar(live, Modifier.matchParentSize())
+        }
             if (state.migrationRequired) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -406,9 +422,6 @@ fun BimEditorScreen(
                 viewModel.frameView(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
             }
         }
-        var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
-        BimSnapHaptics(state, aimFinger != null)
-        var dragFinger by remember { mutableStateOf<Offset?>(null) }
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
         var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
         val latestAligning = rememberUpdatedState(aligningArea)
@@ -734,18 +747,6 @@ fun BimEditorScreen(
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             BimViewFrame(viewModel, state, canvasSize, surfaceColor, primaryColor)
-            state.wallDrag?.let {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
-                    tonalElevation = 6.dp, shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
-                            millimetres(abs(it.valueMm)) + " mm",
-                        Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
             // Mientras se arrastra, las cifras se retiran para dejar ver lo que se mueve.
             if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null && dragFinger == null) BimTapDimensions(state, viewModel, canvasSize)
             // Mira y lupa van por encima de cotas, textos y del velo de la vista.
@@ -770,18 +771,8 @@ fun BimEditorScreen(
                     val scene = loupeScene[0] ?: return@Canvas
                     drawAimAndLoupe(finger, finger, primaryColor) { scene() }
                 }
-                viewModel.draggedDistanceMm()?.let {
-                    BimDragReadout(it, Modifier.align(Alignment.TopCenter).padding(top = 144.dp))
-                }
             }
-            if (aimFinger == null && dragFinger == null) {
-                BimMoveChip(
-                    viewModel,
-                    Modifier.align(Alignment.TopCenter).zIndex(1f)
-                        .padding(top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 6.dp)
-                )
-            }
-            if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            if (aimFinger != null || dragFinger != null) Unit
             else if (state.openView != null) Row(
                 Modifier.align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically
             ) {
@@ -795,7 +786,7 @@ fun BimEditorScreen(
                     top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 6.dp, end = 6.dp
                 )
             )
-            if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
+            if (aimFinger == null && dragFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(
                         top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 8.dp,
@@ -809,15 +800,7 @@ fun BimEditorScreen(
                         style = MaterialTheme.typography.labelLarge)
                 }
             }
-            state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
-                    tonalElevation = 4.dp, shape = MaterialTheme.shapes.small
-                ) {
-                    Text(it, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            state.openingPreview?.let {
+            if (aimFinger == null && dragFinger == null) state.openingPreview?.let {
                 BimOpeningReadout(state.document, it, Modifier.align(Alignment.TopCenter).padding(8.dp))
             }
             }
@@ -828,15 +811,21 @@ fun BimEditorScreen(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-            BimNotice(
-                state,
+            // Lo que se puede tocar después de soltar va junto a la ficha, al alcance del pulgar.
+            Column(
                 Modifier.align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 12.dp, bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 4.dp)
-                    .zIndex(1f)
-            )
+                    .zIndex(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (aimFinger == null && dragFinger == null) BimMoveChip(viewModel)
+                BimNotice(state, Modifier)
+            }
             // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
             // Se hace invisible sin salir de la composición: no pierde su estado ni mueve el plano.
-            val drawing = aimFinger != null || state.wallDrag != null || state.elementPreview != null
+            val drawing = aimFinger != null || dragFinger != null || state.wallDrag != null ||
+                state.elementPreview != null
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .onSizeChanged { overlayHeight = it.height }

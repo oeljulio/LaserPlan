@@ -218,10 +218,9 @@ internal fun DrawScope.drawAimAndLoupe(
     drawCircle(color, radius, center, style = Stroke(2.dp.toPx()))
 }
 
-/** Nombre de la captura, longitud y ángulo, bajo la lupa. */
-@Composable
-internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth: Int) {
-    val point: BimPoint2 = state.previewPoint ?: return
+/** Captura, longitud y ángulo de lo que se está colocando; nulo si no hay punto. */
+internal fun bimAimText(state: BimEditorUiState): String? {
+    val point: BimPoint2 = state.previewPoint ?: return null
     val name = if (state.activeTool != BimEditorTool.WALL) state.previewNote else state.snapCandidate?.kind?.let { kind ->
         BIM_SNAP_OPTIONS.firstOrNull { kind in it.second }?.first
             ?: when (kind) {
@@ -240,22 +239,7 @@ internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth:
         val angle = (Math.toDegrees(atan2(dy, dx)) + 360.0) % 360.0
         "${hypot(dx, dy).roundToInt()} mm · ${angle.roundToInt()}°"
     }
-    val onRight = finger.x < canvasWidth / 2
-    Box(Modifier.fillMaxWidth()) {
-        Surface(
-            tonalElevation = 3.dp,
-            modifier = Modifier
-                .align(if (onRight) androidx.compose.ui.Alignment.TopEnd else androidx.compose.ui.Alignment.TopStart)
-                .padding(top = (2 * LOUPE_RADIUS_DP + 12).dp, start = 8.dp, end = 8.dp)
-                .testTag("bim-aim-readout")
-        ) {
-            Text(
-                listOfNotNull(name, measure).joinToString("\n").ifEmpty { "Suelta para colocar" },
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(6.dp)
-            )
-        }
-    }
+    return listOfNotNull(name, measure).joinToString(" · ").ifEmpty { "Suelta para colocar" }
 }
 
 /** Vibración corta cada vez que se engancha una captura distinta. */

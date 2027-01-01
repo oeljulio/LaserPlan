@@ -189,16 +189,20 @@ internal fun DrawScope.drawOpening(
 /** Distancias a las esquinas del hueco que se está colocando. */
 @Composable
 internal fun BimOpeningReadout(document: BimDocument, preview: BimOpening, modifier: Modifier) {
-    val distances = BimOpeningPlacement.distances(document, preview)
-    val names = sides(document, preview)
     Surface(modifier = modifier, tonalElevation = 4.dp, shape = MaterialTheme.shapes.small) {
         Text(
-            "A la " + names.first + ": " + number(distances.first) + " mm  ·  a la " + names.second + ": " +
-                number(distances.second) + " mm",
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            bimOpeningText(document, preview), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelLarge
         )
     }
+}
+
+/** Distancias de un hueco a las dos esquinas de su muro. */
+internal fun bimOpeningText(document: BimDocument, preview: BimOpening): String {
+    val distances = BimOpeningPlacement.distances(document, preview)
+    val names = sides(document, preview)
+    return "A la " + names.first + ": " + number(distances.first) + " mm  ·  a la " + names.second + ": " +
+        number(distances.second) + " mm"
 }
 
 /** Clase y medidas de los huecos que se van a colocar. */
