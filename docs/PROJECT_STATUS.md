@@ -26,7 +26,7 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Modelar en 3D, entrega 1: mover con precisión (rama `bim/3d-mover`, sin unir; pendiente de prueba en el móvil)
+## Modelar en 3D, entrega 1: mover con precisión (en `main`)
 
 - Giro: ya no busca en todo el modelo al empezar a arrastrar; solo si el dedo está sobre lo seleccionado (`BimOrbitCamera.touches`). Causa deducida del código, sin medir en el teléfono.
 - Al mover en 3D: guías de alineación, posición de partida a trazos, medida en la barra superior y «Movido N mm» editable.
