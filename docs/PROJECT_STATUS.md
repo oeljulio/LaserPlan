@@ -10,7 +10,8 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 - Códigos: puertas PT y ventanas V (los del cuadro de carpintería, que deja de usar P para puertas), pilares su nombre, recintos nombre y superficie. Los huecos iguales comparten código.
 - Las plantas no rotulan solas puertas, ventanas ni recintos: solo se ven las etiquetas puestas, que siguen al elemento y se mueven, editan y borran (también tocándolas con Seleccionar). Los nombres de recinto se ven además con la herramienta Recinto, y el aviso «sin cerrar» se mantiene. Las plantas de cimentación y estructura conservan sus nombres. Formato nativo 42, solo si hay etiquetas.
 - La flecha de pendiente ya existía en la planta de cubiertas en detalle Bajo.
-- Verificación: `371adf1`, CI 53207961764 correcta, firma comprobada.
+- Los recintos tienen número (correlativo, editable) además de nombre; su etiqueta es un rombo apaisado con solo el número. Los recintos antiguos lo reciben al etiquetarlos.
+- Verificación: `5ea8882`, CI 53209207100 correcta, firma comprobada.
 
 ## Unificación de vistas, entrega 1 (en `main`; aprobada el 2027-01-01)
 
