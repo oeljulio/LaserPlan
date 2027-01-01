@@ -4,6 +4,16 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
+## Objetos paramétricos y editor (en `bim/editor-objetos`; sin probar en teléfono ni unir)
+
+- Herramienta «Objeto» (Arquitectura): 23 objetos de baño, cocina y muebles. Los de pared se apoyan en la cara del muro y se arriman al rincón o al objeto vecino; se mueven, giran, copian y borran.
+- Ficha: ancho, fondo, alto, altura sobre el suelo, tipos y «Editar objeto».
+- Editor: piezas (cajas y cilindros verticales) sujetas a un lado, al centro o estiradas; acabados; tipos; vista previa giratoria. Al guardar uno usado se elige cambiar todos o hacer una copia.
+- Dibujo en planta derivado de las piezas (lo tapado no se dibuja; lo que está sobre el corte, a rayas).
+- Las definiciones usadas y las propias se guardan dentro del proyecto. Formato nativo 43, solo si hay objetos.
+- Límites: sin importación todavía; sin vaciados, cilindros tumbados, extrusiones ni fórmulas; un objeto apoyado no sigue al muro si este se mueve; se colocan en planta, no desde el 3D; es una parte reducida de D7 (sin revisiones ni huella de contenido).
+- Verificación: `e9da4f0`, CI 53215656413 (#735) correcta, firma comprobada.
+
 ## Etiquetas (en `main`; probadas y aprobadas el 2027-01-01)
 
 - Herramienta «Etiqueta» en Planos para puertas, ventanas, pilares y recintos: «Una» (se toca el elemento, se arrastra y se suelta), «Todas», «Línea» opcional y código editable.
