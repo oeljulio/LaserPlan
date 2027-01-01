@@ -254,8 +254,7 @@ class BimBenchyTest {
         room(pb, "Chaflán", p(1500, 4500))
         room(pb, "Tabiques en T", p(4500, 1700))
         room(pb, "Extremo libre y vigas", p(5000, 5500))
-        room(p1, "Bajo azotea", p(4500, 1700))
-        room(p1, "Bajo tejado", p(5000, 5500))
+        room(p1, "Planta 1 interior", p(4500, 1700))
         run(BimCommand.PutElement(BimCeiling(BimBuildingId("techo"), "Falso techo", pb, p(1500, 1700), 2500.0)))
         run(BimCommand.PutElement(BimTiling(BimBuildingId("alicatado"), "Alicatado", pb, p(1500, 1700))))
     }
