@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimPlanPiece
 import com.personal.laserplan.geometry.bim.BimPoint2
-import com.personal.laserplan.geometry.bim.BimRoofFalls
+import com.personal.laserplan.geometry.bim.BimRoofSlopes
 import com.personal.laserplan.geometry.bim.BimViewDetail
 import com.personal.laserplan.geometry.bim.BimViewKind
 import java.util.Locale
@@ -54,7 +54,7 @@ internal val BimDrawingView.isRoofSymbols: Boolean
 
 /** Identificador de la pieza que se ve encima en [point]. */
 internal fun topPiece(pieces: List<BimPlanPiece>, point: BimPoint2): String? = pieces.lastOrNull { piece ->
-    piece.id != null && piece.rings.firstOrNull()?.let { BimRoofFalls.contains(it, point) } == true
+    piece.id != null && piece.rings.firstOrNull()?.let { BimRoofSlopes.contains(it, point) } == true
 }?.id
 
 @Composable
