@@ -62,7 +62,7 @@ class BimObjectsTest {
 
     @Test
     fun unObjetoDeParedSeApoyaEnLaCaraYSeArrimaAlRincon() {
-        val (_, unit) = placed(corner(), "mueble-bajo", 460, 500)
+        val (_, unit) = placed(corner(), "mueble-bajo", 460, 420)
         // Cara a 100 del eje y 600 de fondo; lado izquierdo contra el otro muro.
         assertEquals(400.0, unit.location.yMm, 0.01)
         assertEquals(400.0, unit.location.xMm, 0.01)
@@ -71,7 +71,7 @@ class BimObjectsTest {
 
     @Test
     fun dosMueblesSeguidosQuedanPegados() {
-        val (first, _) = placed(corner(), "mueble-bajo", 460, 500)
+        val (first, _) = placed(corner(), "mueble-bajo", 460, 420)
         val (_, second) = placed(first, "mueble-bajo", 1060, 450)
         assertEquals(1000.0, second.location.xMm, 0.01)
         assertEquals(400.0, second.location.yMm, 0.01)
