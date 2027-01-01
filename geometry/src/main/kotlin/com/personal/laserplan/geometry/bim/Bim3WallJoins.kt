@@ -228,11 +228,16 @@ internal object Bim3WallJoins {
             point.distanceTo(a.node) <= limit && a.admits(point) && b.admits(point)
         }
         if (!fits) return
-        val closed = outerCorner(pair, polygons)
-        val result = pair.associate { arm ->
-            val cut = Cut(arm, first, second, side(first, second, arm.opposite))
-            arm.wall.wallId to clip(closed.getValue(arm.wall.wallId), cut, if (arm.atStart) 3 else 1)
-        }
+        // El mismo inglete que entre dos muros solos: se mueven las dos esquinas del extremo.
+        fun moved(arm: Arm, left: Bim3ExactPoint, right: Bim3ExactPoint) =
+            polygons.getValue(arm.wall.wallId).map {
+                when (it.point) {
+                    arm.footprint[arm.left] -> Corner(left, it.ring)
+                    arm.footprint[arm.right] -> Corner(right, it.ring)
+                    else -> it
+                }
+            }
+        val result = mapOf(a.wall.wallId to moved(a, first, second), b.wall.wallId to moved(b, second, first))
         if (result.values.all(::convex)) polygons.putAll(result)
     }
 
