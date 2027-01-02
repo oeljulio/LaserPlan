@@ -37,6 +37,9 @@ object BimLink {
     /** Verdadero mientras el servicio está encendido. */
     var active by mutableStateOf(false)
 
+    /** Verdadero mientras el servidor responde. */
+    var reached by mutableStateOf(false)
+
     /** Última situación conocida, para enseñarla al usuario. */
     var status by mutableStateOf("Desconectado.")
 

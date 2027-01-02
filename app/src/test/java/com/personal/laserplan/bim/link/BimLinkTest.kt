@@ -39,6 +39,28 @@ class BimLinkTest {
     private fun JSONObject.data() = JSONObject(item().getString("text"))
 
     @Test
+    fun unFalloDeRedSeReintentaYUnaClaveRechazadaTermina() {
+        var pings = 0
+        var polls = 0
+        var lost = 0
+        var connected = 0
+        val pauses = ArrayList<Long>()
+        bimLinkServe(
+            alive = { polls < 1 },
+            ping = { if (++pings < 3) throw java.io.IOException("sin red") },
+            poll = { polls++ },
+            reached = { connected++ },
+            lost = { lost++ },
+            sleep = { pauses.add(it) }
+        )
+        assertEquals(listOf(3, 2, 1), listOf(pings, lost, connected))
+        assertEquals(listOf(2_000L, 4_000L), pauses)
+        org.junit.Assert.assertThrows(BimLinkRejected::class.java) {
+            bimLinkServe({ true }, { throw BimLinkRejected("clave") }, {}, {}, {}, {})
+        }
+    }
+
+    @Test
     fun estadoYListaDicenLasMedidasDelModelo() {
         val project = project()
         val level = project.document.levels().single()

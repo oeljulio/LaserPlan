@@ -10,10 +10,11 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import com.personal.laserplan.MainActivity
 import com.personal.laserplan.R
-import java.io.IOException
 import org.json.JSONObject
 
 /**
@@ -41,6 +42,7 @@ class BimLinkService : Service() {
         BimLink.load(this)
         BimLink.host?.newSession()
         BimLink.active = true
+        BimLink.reached = false
         BimLink.status = "Conectando…"
         worker?.interrupt()
         worker = Thread({ serve(BimLinkClient(server, key)) }, "laserplan-claude").apply { start() }
@@ -49,32 +51,41 @@ class BimLinkService : Service() {
 
     private fun serve(client: BimLinkClient) {
         val me = Thread.currentThread()
-        var pause = 2_000L
         try {
-            client.ping()
-            while (worker === me) {
-                try {
-                    BimLink.status = if (BimLink.canModify) "Conectado. Claude puede consultar y modificar."
-                    else "Conectado. Claude puede consultar el proyecto abierto."
+            bimLinkServe(
+                alive = { worker === me },
+                ping = client::ping,
+                poll = {
                     val job = client.next()
                     if (job != null && worker === me) {
                         val result = BimLink.host?.handle(job.getString("tool"), job.optJSONObject("args") ?: JSONObject())
                             ?: BimLinkQueries.error("Abre LaserPlan y vuelve a intentarlo.")
                         client.reply(job.getString("id"), result)
                     }
-                    pause = 2_000L
-                } catch (rejected: BimLinkRejected) {
-                    throw rejected
-                } catch (failure: IOException) {
-                    BimLink.status = "Sin conexión; se reintenta. " + failure.message.orEmpty()
-                    Thread.sleep(pause)
-                    pause = minOf(pause * 2, 60_000L)
+                },
+                reached = {
+                    BimLink.status = if (BimLink.canModify) "Conectado. Claude puede consultar y modificar."
+                    else "Conectado. Claude puede consultar el proyecto abierto."
+                    announce(me, true)
+                },
+                lost = { failure ->
+                    BimLink.status = "El servidor no responde; se reintenta solo. Puede que tu internet lo esté " +
+                        "bloqueando (pasa durante el fútbol). " + failure.message.orEmpty()
+                    announce(me, false)
                 }
-            }
+            )
         } catch (_: InterruptedException) {
         } catch (failure: Exception) {
             if (worker === me) finish("No se pudo conectar. " + failure.message.orEmpty())
         }
+    }
+
+    /** Pone al día la pantalla y el aviso cuando se gana o se pierde el servidor. */
+    private fun announce(me: Thread, reached: Boolean) {
+        if (BimLink.reached == reached) return
+        BimLink.reached = reached
+        // En el hilo principal: si ya se apagó, no se vuelve a poner el aviso.
+        Handler(Looper.getMainLooper()).post { if (worker === me) show() }
     }
 
     private fun show() {
@@ -91,8 +102,11 @@ class BimLinkService : Service() {
         val icon = Icon.createWithResource(this, R.drawable.ic_claude_link)
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_claude_link)
-            .setContentTitle("Claude conectado")
-            .setContentText("Conexión encendida con el proyecto abierto.")
+            .setContentTitle(if (BimLink.reached) "Claude conectado" else "Claude sin conexión")
+            .setContentText(
+                if (BimLink.reached) "Conexión encendida con el proyecto abierto."
+                else "Buscando el servidor; se reintenta solo."
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(icon, "Parar", stop).build())

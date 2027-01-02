@@ -129,7 +129,13 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
         }
 
         OutlinedButton(onClick = { linkOpen = true }, modifier = touch.fillMaxWidth().testTag("home-claude")) {
-            Text(if (BimLink.active) "● Claude conectado" else "Conectar con Claude")
+            Text(
+                when {
+                    !BimLink.active -> "Conectar con Claude"
+                    BimLink.reached -> "● Claude conectado"
+                    else -> "○ Claude: buscando el servidor"
+                }
+            )
         }
 
         projects.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

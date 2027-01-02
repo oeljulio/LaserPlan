@@ -520,4 +520,9 @@ Fallo abierto: en las pruebas automáticas, Compose no queda en reposo con el cu
 también desde la planta (que no cambió). Prueba `theLevelDialogOpensAndClosesFromThePlan` desactivada;
 causa por hallar.
 
+Conexión que no se rinde (2027-01-02, aprobado): si el servidor no responde, la app reintenta sola (hasta
+cada minuto) y lo dice en el cuadro, la pantalla de inicio y el aviso. Motivo: con DIGI, la conexión a la
+dirección de Cloudflare del servidor (188.114.96.5) caducaba; coincide con los bloqueos ordenados durante
+los partidos de LaLiga. Si conviene otro alojamiento está en estudio, sin decidir.
+
 Pendiente: entrega 3 (cotas, niveles y textos, con ampliación del formato y órdenes del MCP).
