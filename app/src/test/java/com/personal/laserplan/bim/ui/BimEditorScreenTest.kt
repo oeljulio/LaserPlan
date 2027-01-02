@@ -711,11 +711,18 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("vertical-window").performClick()
         composeRule.runOnIdle { assertEquals(BimEditorTool.OPENING, editor().state.activeTool) }
         composeRule.onNodeWithTag("vertical-done").performClick()
-        composeRule.onNodeWithTag("vertical-levels").performClick()
-        composeRule.onNodeWithText("Cancelar").performClick()
+        composeRule.onNodeWithTag("vertical-levels").assertIsDisplayed()
         composeRule.onNodeWithTag("view-current").performClick()
         composeRule.onNodeWithTag("menu-roofs").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(null, editor().vertical) }
+    }
+
+    @Test
+    fun theLevelDialogOpensAndClosesFromThePlan() {
+        composeRule.onNodeWithText("Replanteo").performScrollTo().performClick()
+        composeRule.onNodeWithText("Niveles").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cancelar").performClick()
+        composeRule.onNodeWithTag("level-elevation").assertDoesNotExist()
     }
 
     /** Espera un cálculo en segundo plano, entregando en el hilo principal lo que vaya llegando. */
