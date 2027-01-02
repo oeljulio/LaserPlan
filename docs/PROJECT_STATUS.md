@@ -18,7 +18,14 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
-## Conexión con Claude, entrega 2 «modelar lo básico» (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
+## Conexión con Claude, entrega 3 «el resto» (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
+
+- `modelar` añade pilares, vigas, forjados, huecos de forjado, cubiertas, escaleras (libres o encajadas), cimentación y objetos; mover, girar, cambiar medidas y borrar. `tipos` los lista. Servidor 0.3.0.
+- Fuera: desagües, barandillas, cerrajería, falsos techos, alicatados, acabados y `ver` en 3D.
+- Los pilares se ponen donde se indica, sin alinearse solos a los muros como al tocar.
+- Verificación: `8e94380`, CI 53269648466 (#749) correcta, firma comprobada.
+
+## Conexión con Claude, entrega 2 «modelar lo básico» (rama `bim/claude-modelar`; probada por el usuario el 2027-01-02, sin unir)
 
 - Órdenes (`modelar`) para niveles, muros, puertas, ventanas, pasos y recintos; consulta nueva `tipos`. Cada lote entra entero o no entra, usa las validaciones de la app y se revierte con un solo «Deshacer». No se borran niveles.
 - «Permitir que Claude modifique», apagado por defecto (añadido sobre el diseño). Antes del primer cambio de cada conexión se guarda una copia del proyecto, «(antes de Claude dd-MM HH:mm)».
