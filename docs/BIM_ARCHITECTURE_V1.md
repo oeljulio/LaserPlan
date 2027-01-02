@@ -2,6 +2,15 @@
 
 > **Vigencia (2026-12-29).** Mandan las decisiones D1–D11 y los contratos. Las frases sobre el estado (ramas, CI, «no iniciado», «no existen sólidos 3D») son de su fecha; el estado actual está en `PROJECT_STATUS.md`.
 
+## Addendum vinculante — conexión y servidor (2027-01-02)
+
+Decisión del usuario: la exigencia «100 % offline, sin red ni servidores» queda obsoleta y este
+addendum prevalece sobre los textos anteriores que la mencionen. La app sigue funcionando sin
+conexión. Internet y un servidor propio, gratuito, opcional y protegido con clave se permiten solo
+para funciones que lo requieran (primera prevista: conectar la app con Claude mediante MCP,
+pendiente de diseño y aprobación). Sin cuentas por ahora. No autoriza por sí mismo código,
+permisos ni dependencias.
+
 ## Addendum vinculante — vistas geométricas y representación técnica (2026-12-23)
 
 Esta aclaración acordada por el usuario precisa D1/D10 y prevalece sobre cualquier texto histórico que trate la vista de planta actual como el único tipo de vista 2D o mezcle proyección geométrica con documentación técnica. No modifica D11, no inicia BIM-3 y no autoriza código.
@@ -1321,8 +1330,8 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 7. **Precisión explícita y fallback diagnosticado**: tolerancias centralizadas,
    operaciones deterministas, diagnóstico ante ambigüedad; nunca se inventan
    medidas ni se presenta un fallback como resultado correcto.
-8. **Offline por diseño**: sin cuentas, red ni servicios; bibliotecas locales
-   embebidas en el proyecto cuando se usan.
+8. **Funciona sin conexión** (modificado el 2027-01-02, ver addendum): sin cuentas
+   por ahora; bibliotecas locales embebidas en el proyecto cuando se usan.
 9. **Anti-sobreingeniería**: sin BIM completo, sin cálculo estructural/térmico/
    MEP, sin 3D libre tipo malla sculpting, sin B-rep general en v1, sin nuevos
    módulos Gradle sin justificación.
