@@ -35,6 +35,7 @@ object BimElementPlacement {
         is BimRailing -> if (element.stairId != null) emptyList()
         else listOf(strip(element.location, element.end, maxOf(element.railMm, element.barMm)))
         is BimGate -> listOf(strip(element.location, element.end, 40.0))
+        is BimObject -> listOf(BimObjects.outline(element))
     }
 
     private fun strip(from: BimPoint2, to: BimPoint2, widthMm: Double): List<BimPoint2> {
@@ -73,6 +74,7 @@ object BimElementPlacement {
     /** Giro del objeto en planta, en grados. */
     fun angle(element: BimBuildingElement): Double = when (element) {
         is BimColumn -> element.rotationDeg
+        is BimObject -> element.rotationDeg
         is BimStair -> element.directionDeg
         is BimSlabHole -> element.rotationDeg
         is BimRoof -> element.directionDeg
@@ -122,6 +124,7 @@ object BimElementPlacement {
             is BimRailing -> if (element.stairId != null) element else element.copy(
                 location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm)
             )
+            is BimObject -> element.copy(location = to)
             is BimGate -> element.copy(location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm))
         }
     }
@@ -146,6 +149,7 @@ object BimElementPlacement {
             is BimSlabHole -> element.copy(location = at, rotationDeg = value)
             is BimRoof, is BimDrainage, is BimCeiling, is BimTiling -> element
             is BimRailing -> element.copy(location = at, end = spun(element.end, pivot, turn))
+            is BimObject -> element.copy(location = at, rotationDeg = value)
             is BimGate -> element.copy(location = at, end = spun(element.end, pivot, turn))
             is BimBeam -> {
                 val ex = element.end.xMm - pivot.xMm

@@ -4,7 +4,7 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
-## Objetos paramétricos y editor (en `bim/editor-objetos`; sin probar en teléfono ni unir)
+## Objetos paramétricos y editor (en `main` desde el 2027-01-02; sin probar en teléfono)
 
 - Herramienta «Objeto» (Arquitectura): 23 objetos de baño, cocina y muebles. Los de pared se apoyan en la cara del muro y se arriman al rincón o al objeto vecino; se mueven, giran, copian y borran.
 - Ficha: ancho, fondo, alto, altura sobre el suelo, tipos y «Editar objeto».
@@ -18,10 +18,14 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
-## Conexión con Claude (diseño propuesto, sin aprobar ni programar)
+## Conexión con Claude, entrega 1 «solo mirar» (en `main` desde el 2027-01-02; sin probar en el móvil)
 
-- Internet y un servidor propio, gratuito, opcional y con clave quedan permitidos (2027-01-02); la app sigue funcionando sin conexión.
-- Propuesta: servidor MCP como buzón; la app valida y aplica las órdenes. Detalle y decisiones pendientes en `diseno-conexion-claude.md`, en el proyecto de claude.ai.
+- `server/`: buzón MCP para Cloudflare Workers, sin dependencias en ejecución, con OAuth propio de un solo usuario. Puesta en marcha en `server/README.md`. Publicado el 2027-01-02 en `https://laserplan-buzon.oeljulio.workers.dev`.
+- App: «Conectar con Claude» en el inicio, apagada por defecto; aviso fijo con «Parar»; clave cifrada en el almacén de Android. Permisos nuevos: internet, servicio en primer plano y notificaciones.
+- Consultas `estado`, `listar` y `ver` (planta, sin rótulo, situación ni textos libres). No hay órdenes que modifiquen.
+- Pendiente de la entrega 2: copia automática al conectar (antes de que Claude pueda modificar). `ver` no dibuja el 3D.
+- Sin verificar: conexión real con claude.ai y comportamiento en segundo plano.
+- Verificación: `0a778d3`, CI 53227579011 (#745) correcta, firma comprobada; servidor, CI 53226955025 (8 pruebas).
 
 ## Etiquetas (en `main`; probadas y aprobadas el 2027-01-01)
 
@@ -98,8 +102,7 @@ sigue a las referencias); el color de las cubiertas es solo de pantalla, las lá
 ## Ramas
 
 - `main`: todo lo de este documento salvo lo indicado como no unido. El push de código a `main` ya lanza la CI: no lanzarla además a mano.
-- `bim/editor-objetos`: sin unir; pendiente de prueba en el móvil.
-- Ya unidas a `main`, se pueden borrar: `bim/3d-pilares`, `bim/cotas`, `bim/etiquetas`, `bim/pendientes-azotea`, `bim/vistas-unificadas`.
+- Ya unidas a `main`, se pueden borrar: `bim/conexion-claude`, `bim/editor-objetos`, `bim/3d-pilares`, `bim/cotas`, `bim/etiquetas`, `bim/pendientes-azotea`, `bim/vistas-unificadas`.
 
 ## Nudo pilar-zuncho y maqueta de uniones (en `main`; probado en el móvil)
 

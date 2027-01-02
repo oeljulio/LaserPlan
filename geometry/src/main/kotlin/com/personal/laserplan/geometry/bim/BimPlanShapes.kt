@@ -6,7 +6,11 @@ data class BimPlanShape(
     val outlines: List<List<BimPoint2>>,
     val lines: List<Pair<BimPoint2, BimPoint2>>,
     /** Sección cortada: se rellena. */
-    val filled: Boolean
+    val filled: Boolean,
+    /** Dónde se puede tocar; si no se dice, en los contornos dibujados. */
+    val picks: List<List<BimPoint2>> = outlines,
+    /** Queda por encima del corte: a rayas. */
+    val dashed: Boolean = false
 )
 
 /** Símbolos del plano normativo: pilares, escaleras y huecos de forjado. */
@@ -53,6 +57,11 @@ object BimPlanShapes {
                         .map { it.box(0.0, it.length, 0.0, maxOf(element.railMm, element.barMm)) }
                     BimPlanShape(element.id, strips, emptyList(), false)
                 }
+                // Solo las aristas que no quedan debajo de otra pieza; el contorno sirve para tocarlo.
+                is BimObject -> BimPlanShape(
+                    element.id, emptyList(), BimObjectPlan.lines(element), false,
+                    picks = listOf(BimObjects.outline(element))
+                )
                 is BimGate -> BimPlanShape(
                     element.id, BimElementPlacement.rings(element), BimMetalwork.swings(element), false
                 )

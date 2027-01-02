@@ -6,6 +6,7 @@ import com.personal.laserplan.bim.presentation.assignSlabType
 import com.personal.laserplan.bim.presentation.assignSectionType
 import com.personal.laserplan.bim.presentation.assignPartType
 import com.personal.laserplan.bim.presentation.startGroup
+import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimCopies
 import com.personal.laserplan.geometry.bim.BimSectionKind
 import com.personal.laserplan.geometry.bim.BimPartKind
@@ -295,6 +296,17 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         Measure("Hueco abajo", element.bottomGapMm) { e, v -> (e as BimGate).copy(bottomGapMm = v) },
         Measure("Sobre planta", element.baseOffsetMm) { e, v -> (e as BimGate).copy(baseOffsetMm = v) }
     )
+    is BimObject -> element.definition.parameters.map { parameter ->
+        Measure(parameter.name, element.values[parameter.name] ?: parameter.valueMm) { e, v ->
+            val piece = e as BimObject
+            piece.copy(values = piece.values + (parameter.name to v))
+        }
+    } + listOf(
+        Measure("Ancho", element.widthMm) { e, v -> (e as BimObject).copy(widthMm = v) },
+        Measure("Fondo", element.depthMm) { e, v -> (e as BimObject).copy(depthMm = v) },
+        Measure("Alto", element.heightMm) { e, v -> (e as BimObject).copy(heightMm = v) },
+        Measure("Sobre suelo", element.elevationMm) { e, v -> (e as BimObject).copy(elevationMm = v) }
+    )
     is BimSlabHole -> listOf(
         Measure("Ancho", element.widthMm) { e, v -> (e as BimSlabHole).copy(widthMm = v) },
         Measure("Fondo", element.depthMm) { e, v -> (e as BimSlabHole).copy(depthMm = v) }
@@ -331,7 +343,7 @@ private fun ElementCard(
 ) {
     val measures = measures(element)
     val initial = measures.map { formatMillimeters(it.value) }
-    val turnable = element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular ||
+    val turnable = element is BimObject || element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular ||
         element is BimGate || element is BimRailing && element.stairId == null
     // La altura escrita no es la que se construye en un pilar automático o con zapata.
     val built = remember(state.document, element.id) {
@@ -355,6 +367,7 @@ private fun ElementCard(
         onTurn = if (turnable) viewModel::turnSelectedElement else null,
         actions = {
             ElementType(state, element, viewModel)
+            if (element is BimObject) BimObjectActions(element, viewModel)
             if (BimCopies.copyable(element)) {
                 var copying by remember { mutableStateOf(false) }
                 BimCardAction("Copiar", "card-copy") { copying = true }

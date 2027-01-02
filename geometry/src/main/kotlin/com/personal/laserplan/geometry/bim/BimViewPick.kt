@@ -25,7 +25,7 @@ object BimViewPick {
             }?.let { return it.id.value }
         }
         BimPlanShapes.of(document, levelId).filter { it.id.value !in hidden }.forEach { shape ->
-            if (shape.outlines.any { inside(it, point) }) return shape.id.value
+            if (shape.picks.any { inside(it, point) }) return shape.id.value
         }
         walls.map { wall -> ends(wall).let { (a, b) -> wall to distance(point, a, b) - wall.thicknessMm / 2 } }
             .filter { it.second <= toleranceMm }.minByOrNull { it.second }?.let { return it.first.id.value }

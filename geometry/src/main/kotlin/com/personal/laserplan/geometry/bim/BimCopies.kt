@@ -39,6 +39,7 @@ object BimCopies {
             is BimDrainage -> element.copy(id = id, name = name)
             is BimRailing -> element.copy(id = id, name = name)
             is BimGate -> element.copy(id = id, name = name)
+            is BimObject -> element.copy(id = id, name = name)
             is BimRoof, is BimCeiling, is BimTiling -> element
         }
 

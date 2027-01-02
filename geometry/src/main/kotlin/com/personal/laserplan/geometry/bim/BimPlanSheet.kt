@@ -213,7 +213,8 @@ object BimPlanSheetBuilder {
                     shape.outlines.forEach {
                         drawing.path(listOf(it), true, fill = if (shape.filled) SOLID else null, pen = PEN_CARPENTRY)
                     }
-                    shape.lines.forEach { (a, b) -> drawing.line(a, b, PEN_FINE) }
+                    val high = (document.element(shape.id) as? BimObject)?.let { it.elevationMm >= cutHeightMm } == true
+                    shape.lines.forEach { (a, b) -> drawing.line(a, b, PEN_FINE, shape.dashed || high) }
                 }
         }
         drawDrafting(

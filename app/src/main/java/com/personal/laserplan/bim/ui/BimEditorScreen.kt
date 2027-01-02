@@ -309,19 +309,22 @@ fun BimEditorScreen(
     // En 3D solo se puede seleccionar o colocar muros, huecos y pilares.
     LaunchedEffect(view3d) {
         if (view3d && state.activeTool !in setOf(
-                BimEditorTool.SELECT, BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL
+                BimEditorTool.SELECT, BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL,
+                BimEditorTool.OBJECT
             )
         ) {
             viewModel.setTool(BimEditorTool.SELECT)
         }
     }
     val placing3d = view3d &&
-        state.activeTool in setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL)
+        state.activeTool in
+        setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL, BimEditorTool.OBJECT)
     BackHandler(enabled = placing3d) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
         else viewModel.setTool(BimEditorTool.SELECT)
     }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
+    state.objectDraft?.let { BimObjectEditor(state, it, viewModel) }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
 
@@ -1168,6 +1171,21 @@ fun BimEditorScreen(
                         }
                         return@Column
                     }
+                    if (view3d && state.activeTool == BimEditorTool.OBJECT) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Apunta al suelo y suelta. Dos dedos mueven; gira con el cubo.",
+                                modifier = Modifier.weight(1f).padding(8.dp),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Button(
+                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                                modifier = Modifier.testTag("bim-3d-done")
+                            ) { Text("Listo") }
+                        }
+                        BimObjectPicker(state, viewModel)
+                        return@Column
+                    }
                     if (view3d) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -1175,6 +1193,10 @@ fun BimEditorScreen(
                                 modifier = Modifier.weight(1f).padding(8.dp),
                                 style = MaterialTheme.typography.labelMedium
                             )
+                            TextButton(
+                                onClick = { viewModel.setTool(BimEditorTool.OBJECT) },
+                                modifier = Modifier.testTag("bim-3d-object")
+                            ) { Text("Objeto") }
                             Button(onClick = { camera3d = null }) { Text("Ajustar") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1253,6 +1275,7 @@ fun BimEditorScreen(
                         BimSlabTypeSelector(state.document, state.slabTypeId, viewModel, viewModel::chooseSlabType)
                     }
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.OBJECT) BimObjectPicker(state, viewModel)
 
                     if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {
                         BimWallOptions(state, viewModel)

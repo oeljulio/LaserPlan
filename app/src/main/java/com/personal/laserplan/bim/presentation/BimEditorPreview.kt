@@ -45,6 +45,12 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                 previewOpening(point, toleranceMm)
                 if (state.openingPreview == null) note = "Apunta a un muro"
             }
+            BimEditorTool.OBJECT -> {
+                val (draft, text) = previewObject(point, toleranceMm)
+                ghost = draft
+                draft?.let { at = it.location }
+                note = text
+            }
             BimEditorTool.COLUMN, BimEditorTool.STAIR, BimEditorTool.HOLE -> {
                 val existing = elementAt(point, toleranceMm, false)
                 val same = tool == BimEditorTool.COLUMN && existing is BimColumn ||

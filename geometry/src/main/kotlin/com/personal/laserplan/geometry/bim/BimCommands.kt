@@ -85,6 +85,11 @@ sealed interface BimCommand {
     data class PutSectionType(val value: BimSectionType) : BimCommand
     /** Borra un tipo de sección que no use ninguna pieza. */
     data class RemoveSectionType(val id: BimSectionTypeId) : BimCommand
+
+    /** Crea o cambia la definición de un objeto. Sus copias colocadas se cambian en el mismo lote. */
+    data class PutObjectDefinition(val value: BimObjectDefinition) : BimCommand
+
+    data class RemoveObjectDefinition(val id: String) : BimCommand
     /** Sustituye el emplazamiento completo. */
     data class PutSite(val value: BimSite) : BimCommand
     /** Elimina un tipo de forjado sin uso. */
@@ -171,6 +176,8 @@ object BimCommandProcessor {
         if (commands.isEmpty() && !restoring) throw BimModelException("Un comando vacío no crea una revisión.")
         val draft = Draft(document)
         for (item in commands) draft.apply(item, restoring)
+        // Lo apoyado en un muro va con él; al deshacer ya vuelve con el estado anterior.
+        if (!restoring) draft.followWalls()
 
         val currentSources = BimNumericParameterIds.sourceValues(draft.document(emptyProvenance = true))
         val originalSources = BimNumericParameterIds.sourceValues(document)
@@ -275,6 +282,9 @@ object BimCommandProcessor {
                     if (created) BimCommand.RemoveSectionType(it)
                     else BimCommand.PutSectionType(before.sectionType(it)!!)
                 }
+                BimElementType.OBJECT_DEFINITION ->
+                    if (created) BimCommand.RemoveObjectDefinition(id)
+                    else BimCommand.PutObjectDefinition(before.objectDefinition(id)!!)
                 BimElementType.PART_TYPE -> BimPartTypeId(id).let {
                     if (created) BimCommand.RemovePartType(it)
                     else BimCommand.PutPartType(before.partType(it)!!)
@@ -358,6 +368,7 @@ object BimCommandProcessor {
         val partTypes = LinkedHashMap(source.partTypeStore)
         val sectionTypes = LinkedHashMap(source.sectionTypeStore)
         val elements = LinkedHashMap(source.elementStore)
+        val objectDefinitions = LinkedHashMap(source.objectDefinitionStore)
         val documentation = LinkedHashMap(source.documentationStore)
         val drafting = LinkedHashMap(source.draftingStore)
         val provenance = LinkedHashMap(source.parameterProvenanceStore)
@@ -380,8 +391,11 @@ object BimCommandProcessor {
             partTypes = partTypes,
             sectionTypes = sectionTypes,
             elements = elements,
-            site = site
+            site = site,
+            objectDefinitions = objectDefinitions
         )
+
+        fun followWalls() = BimObjectHosting.follow(source, walls, nodes, elements)
 
         fun apply(item: BimCommand, restoring: Boolean) {
             when (item) {
@@ -450,6 +464,9 @@ object BimCommandProcessor {
                 is BimCommand.PutSectionType -> sectionTypes[item.value.id] = item.value
                 is BimCommand.RemoveSectionType -> sectionTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo " + item.id.value + ".")
+                is BimCommand.PutObjectDefinition -> objectDefinitions[item.value.id] = item.value
+                is BimCommand.RemoveObjectDefinition -> objectDefinitions.remove(item.id)
+                    ?: throw BimModelException("No existe el objeto " + item.id + ".")
                 is BimCommand.PutPartType -> partTypes[item.value.id] = item.value
                 is BimCommand.RemovePartType -> partTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo " + item.id.value + ".")

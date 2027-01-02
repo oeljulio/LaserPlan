@@ -52,7 +52,7 @@ class BimPlanView(
 /** Corta y proyecta la escena 3D de una planta. */
 object BimPlanViewBuilder {
     private val MASONRY = setOf(BimMeshKind.WALL, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL)
-    private val DASHED_ABOVE = setOf(BimMeshKind.BEAM, BimMeshKind.STAIR, BimMeshKind.WINDOW, BimMeshKind.WALL)
+    private val DASHED_ABOVE = setOf(BimMeshKind.BEAM, BimMeshKind.STAIR, BimMeshKind.WINDOW, BimMeshKind.WALL, BimMeshKind.OBJECT)
 
     fun of(
         document: BimDocument, levelId: BimLevelId, cutHeightMm: Double,
@@ -187,7 +187,7 @@ object BimPlanViewBuilder {
     }
 
     private fun partOf(job: Job): Part {
-        val (mesh, floor, plane, own, founded) = job
+        val (mesh, floor, cutPlane, own, founded) = job
         val triangles = mesh.triangles.chunked(3)
         if (founded) {
             return Part(below = BimSectionGeometry.union(triangles.map { t -> counter(t.map(::flat)) }).map {
@@ -197,6 +197,9 @@ object BimPlanViewBuilder {
         val bottom = mesh.triangles.minOf { it.zMm }
         val top = mesh.triangles.maxOf { it.zMm }
         if (!own && top < floor - 1.0) return Part()
+        // Los muebles no se cortan: se ven enteros desde arriba si arrancan bajo el corte.
+        val plane = if (mesh.kind == BimMeshKind.OBJECT && bottom < cutPlane) maxOf(cutPlane, top + 1.0)
+        else cutPlane
 
         val below = ArrayList<BimPlanPiece>()
         val cut = ArrayList<BimPlanPiece>()

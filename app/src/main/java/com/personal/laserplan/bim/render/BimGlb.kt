@@ -31,7 +31,15 @@ object BimGlb {
         CUT(0.36f, 0.34f, 0.33f, 1f),
         SELECTED(0.25f, 0.52f, 0.96f, 1f),
         EDGES(0.20f, 0.24f, 0.32f, 1f),
-        WINDOW(0.45f, 0.70f, 0.90f, 0.45f)
+        WINDOW(0.45f, 0.70f, 0.90f, 0.45f),
+        OBJECT_WHITE(0.93f, 0.93f, 0.91f, 1f),
+        OBJECT_CERAMIC(0.97f, 0.97f, 0.96f, 1f),
+        OBJECT_WOOD(0.71f, 0.54f, 0.36f, 1f),
+        OBJECT_DARK(0.27f, 0.28f, 0.30f, 1f),
+        OBJECT_METAL(0.66f, 0.69f, 0.71f, 1f),
+        OBJECT_FABRIC(0.49f, 0.58f, 0.66f, 1f),
+        OBJECT_GLASS(0.66f, 0.81f, 0.88f, 0.55f),
+        OBJECT_WATER(0.79f, 0.84f, 0.87f, 1f)
     }
 
     private class Buffers(val group: Group) {
@@ -123,6 +131,7 @@ object BimGlb {
                 when {
                     piece.selected -> Group.SELECTED
                     mesh.cut -> Group.CUT
+                    mesh.finish != null -> Group.valueOf("OBJECT_" + mesh.finish!!.name)
                     mesh.kind == BimMeshKind.SLAB -> Group.SLAB
                     mesh.kind == BimMeshKind.ROOF || mesh.kind == BimMeshKind.UPSTAND -> Group.ROOF
                     mesh.kind == BimMeshKind.COLUMN || mesh.kind == BimMeshKind.STAIR ||

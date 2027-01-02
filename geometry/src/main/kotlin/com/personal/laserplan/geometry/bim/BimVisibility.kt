@@ -5,7 +5,8 @@ enum class BimVisibilityCategory(val label: String) {
     WALLS("Muros"), OPENINGS("Puertas y ventanas"), COLUMNS("Pilares"), BEAMS("Vigas"),
     SLABS("Forjados"), ROOFS("Cubiertas"), STAIRS("Escaleras"), FOUNDATIONS("Cimientos"), TERRAIN("Terreno"),
     DRAINAGE("Instalaciones · Pluviales"),
-    METALWORK("Cerrajería"), FINISHES("Acabados")
+    METALWORK("Cerrajería"), FINISHES("Acabados"),
+    FURNITURE("Muebles y sanitarios")
 }
 
 /**
@@ -57,6 +58,7 @@ data class BimVisibility(
                 is BimDrainage -> BimVisibilityCategory.DRAINAGE
                 is BimRailing, is BimGate -> BimVisibilityCategory.METALWORK
                 is BimCeiling, is BimTiling -> BimVisibilityCategory.FINISHES
+                is BimObject -> BimVisibilityCategory.FURNITURE
             }
             consider(element.id.value, category, element.levelId)
         }
@@ -102,6 +104,7 @@ data class BimVisibility(
                 is BimCeiling -> "ceiling|${element.finish}|${element.heightMm}"
                 is BimTiling -> "tiling|${element.heightMm}"
                 is BimGate -> "gate|${element.leaves}|${element.infill}"
+                is BimObject -> "object|${element.definition.id}|${element.widthMm}x${element.depthMm}"
             }
         }
     }

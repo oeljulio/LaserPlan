@@ -11,7 +11,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE, SHUTTER, CEILING, TILING }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE, SHUTTER, CEILING, TILING, OBJECT }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -24,7 +24,9 @@ data class BimMesh(
     /** Material de la capa; nulo si la pieza no se reparte en capas. */
     val materialId: BimMaterialId? = null,
     /** Cara por la que la caja de recorte ha cortado la pieza. */
-    val cut: Boolean = false
+    val cut: Boolean = false,
+    /** Acabado de la pieza de un objeto. */
+    val finish: BimPartFinish? = null
 )
 
 /** Escena 3D derivada del modelo: no se guarda. [edges] va de dos en dos. */
@@ -532,9 +534,23 @@ object BimSceneBuilder {
             for (element in document.elements().filter { it.levelId == level.id }) {
                 val edgesFrom = edges.size
                 val triangles = ArrayList<BimPoint3>()
+                // Un objeto da una malla por acabado, para que cada pieza tenga su color.
+                if (element is BimObject) {
+                    val base = level.elevationMm
+                    fun raised(p: BimPoint3) = BimPoint3(p.xMm, p.yMm, p.zMm + base)
+                    BimObjects.solids(element).groupBy { it.finish }.forEach { (finish, parts) ->
+                        val faces = parts.flatMap { it.triangles }.map(::raised)
+                        parts.forEach { part -> edges += part.edges.map(::raised) }
+                        if (faces.isNotEmpty()) {
+                            meshes += BimMesh(element.id.value, BimMeshKind.OBJECT, faces, finish = finish)
+                        }
+                    }
+                    owners.take(element.id.value, edges, edgesFrom)
+                    continue
+                }
                 val kind = when (element) {
                     // Los pilares se dibujan al final, cuando ya se conocen los cerramientos.
-                    is BimColumn -> continue
+                    is BimColumn, is BimObject -> continue
                     is BimStair -> {
                         val base = level.elevationMm
                         for (part in BimBuildingGeometry.solids(element)) {

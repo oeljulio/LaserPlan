@@ -194,6 +194,9 @@ internal object BimChangeSetBuilder {
         collect(before.sectionTypeStore, after.sectionTypeStore, BimElementType.SECTION_TYPE, { it.value }) {
             mapOf("sectionType.content" to it)
         }
+        collect(before.objectDefinitionStore, after.objectDefinitionStore, BimElementType.OBJECT_DEFINITION, { it }) {
+            mapOf("objectDefinition.content" to it)
+        }
         collect(before.partTypeStore, after.partTypeStore, BimElementType.PART_TYPE, { it.value }) {
             mapOf("partType.content" to it)
         }

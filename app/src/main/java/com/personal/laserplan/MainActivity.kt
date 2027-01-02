@@ -9,6 +9,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
+import com.personal.laserplan.bim.link.BimLink
+import com.personal.laserplan.bim.link.BimLinkProject
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,6 +61,13 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // La app arranca en el inicio; el botón Atrás del editor vuelve a él.
                     var home by rememberSaveable { mutableStateOf(true) }
+                    // La conexión con Claude responde siempre sobre el proyecto abierto.
+                    val shown = projects.editor.state
+                    val name = projects.current.name
+                    SideEffect {
+                        BimLink.project = if (shown.storageError != null) null
+                        else BimLinkProject(name, shown.document, shown.cutHeightMm)
+                    }
                     if (home) {
                         BimHomeScreen(projects, onEnter = { home = false })
                     } else {

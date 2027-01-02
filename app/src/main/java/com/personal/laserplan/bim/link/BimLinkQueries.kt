@@ -1,0 +1,264 @@
+package com.personal.laserplan.bim.link
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.util.Base64
+import com.personal.laserplan.bim.plan.BimSheetRenderer
+import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimLevel
+import com.personal.laserplan.geometry.bim.BimObject
+import com.personal.laserplan.geometry.bim.BimPlanProjection
+import com.personal.laserplan.geometry.bim.BimPlanProjector
+import com.personal.laserplan.geometry.bim.BimPlanSettings
+import com.personal.laserplan.geometry.bim.BimPlanSheetBuilder
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimPrintCategory
+import com.personal.laserplan.geometry.bim.BimPrintView
+import com.personal.laserplan.geometry.bim.BimProjectionOutcome
+import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.bim.BimRoomReport
+import com.personal.laserplan.geometry.bim.BimRoomSeparator
+import com.personal.laserplan.geometry.bim.BimSheetArc
+import com.personal.laserplan.geometry.bim.BimSheetHatch
+import com.personal.laserplan.geometry.bim.BimSheetItem
+import com.personal.laserplan.geometry.bim.BimSheetPath
+import com.personal.laserplan.geometry.bim.BimSheetText
+import com.personal.laserplan.geometry.bim.BimSillHeight
+import com.personal.laserplan.geometry.bim.BimStair
+import java.io.ByteArrayOutputStream
+import kotlin.math.roundToLong
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Lo que la app enseña a Claude: el proyecto abierto, sin rótulo ni situación. */
+data class BimLinkProject(val name: String, val document: BimDocument, val cutHeightMm: Double)
+
+/** Respuestas a las consultas de Claude. Solo lee el modelo. Medidas en milímetros. */
+object BimLinkQueries {
+    /** Tope de caracteres de una respuesta de texto, por debajo del límite de Claude. */
+    private const val MAX_TEXT = 60_000
+    private const val IMAGE_PX = 1600.0
+
+    /** Devuelve el contenido de la respuesta MCP a [tool]. */
+    fun answer(project: BimLinkProject, tool: String, args: JSONObject): JSONObject = try {
+        when (tool) {
+            "estado" -> text(state(project))
+            "listar" -> text(list(project, level(project.document, args), args.optString("que", "todo")))
+            "ver" -> image(project, level(project.document, args))
+            else -> error("LaserPlan no conoce «$tool». Actualiza la app.")
+        }
+    } catch (failure: Exception) {
+        error(failure.message ?: "No se pudo responder.")
+    }
+
+    /** Respuesta de error con su motivo. */
+    fun error(message: String): JSONObject = content(
+        JSONObject().put("type", "text").put("text", message)
+    ).put("isError", true)
+
+    private fun content(item: JSONObject) = JSONObject().put("content", JSONArray().put(item))
+
+    private fun text(value: JSONObject): JSONObject {
+        val written = value.toString()
+        require(written.length <= MAX_TEXT) { "La respuesta es demasiado larga; pide una sola clase con «que»." }
+        return content(JSONObject().put("type", "text").put("text", written))
+    }
+
+    private fun level(document: BimDocument, args: JSONObject): BimLevel {
+        val asked = args.optString("nivel").trim()
+        return document.levels().firstOrNull { it.id.value == asked }
+            ?: document.levels().firstOrNull { it.name.equals(asked, ignoreCase = true) }
+            ?: throw IllegalArgumentException(
+                "No existe el nivel «$asked». Niveles: " + document.levels().joinToString { it.name }
+            )
+    }
+
+    /** Milímetros con una décima, suficiente para leer sin ruido de coma flotante. */
+    private fun mm(value: Double): Any = (value * 10).roundToLong() / 10.0
+
+    private fun point(p: BimPoint2) = JSONArray().put(mm(p.xMm)).put(mm(p.yMm))
+
+    private fun <T> array(values: Iterable<T>, build: (T) -> Any) =
+        JSONArray().also { out -> values.forEach { out.put(build(it)) } }
+
+    private fun state(project: BimLinkProject): JSONObject {
+        val document = project.document
+        val walls = document.walls()
+        val onWall = walls.associate { it.id to it.levelId }
+        return JSONObject()
+            .put("proyecto", project.name)
+            .put("revision", document.revision)
+            .put("unidades", "mm")
+            .put("niveles", array(document.levels().sortedBy { it.elevationMm }) { level ->
+                JSONObject()
+                    .put("id", level.id.value)
+                    .put("nombre", level.name)
+                    .put("cotaMm", mm(level.elevationMm))
+                    .put("alturaMm", level.heightMm?.let(::mm) ?: JSONObject.NULL)
+                    .put("muros", walls.count { it.levelId == level.id })
+                    .put("huecos", document.openings().count { onWall[it.hostWallId] == level.id })
+                    .put("recintos", document.spaces().count { it.levelId == level.id })
+                    .put("forjados", document.slabs().count { it.levelId == level.id })
+                    .put("elementos", document.elements().count { it.levelId == level.id })
+                    .put("cimentacion", level.foundation != null)
+            })
+    }
+
+    private fun list(project: BimLinkProject, level: BimLevel, what: String): JSONObject {
+        val document = project.document
+        val known = listOf("muros", "huecos", "recintos", "forjados", "elementos", "todo")
+        require(what in known) { "«que» debe ser uno de: " + known.joinToString() }
+        fun wants(kind: String) = what == "todo" || what == kind
+        val out = JSONObject().put("nivel", level.name).put("revision", document.revision)
+        val walls = document.walls().filter { it.levelId == level.id }
+        if (wants("muros")) out.put("muros", array(walls) { wall ->
+            val start = document.node(wall.startNodeId)!!.position
+            val end = document.node(wall.endNodeId)!!.position
+            JSONObject()
+                .put("id", wall.id.value)
+                .put("tipo", wall.typeId?.let { document.wallType(it)?.name } ?: "Genérico")
+                .put("inicio", point(start))
+                .put("fin", point(end))
+                .put("longitudEjeMm", mm(start.distanceTo(end)))
+                .put("grosorMm", mm(wall.thicknessMm))
+                .put("alturaMm", mm(wall.heightMm))
+                .put("baseMm", mm(wall.baseOffsetMm))
+        })
+        if (wants("huecos")) {
+            val ids = walls.map { it.id }.toSet()
+            out.put("huecos", array(document.openings().filter { it.hostWallId in ids }) { opening ->
+                JSONObject()
+                    .put("id", opening.id.value)
+                    .put("clase", when (opening.type.name) { "DOOR" -> "puerta"; "WINDOW" -> "ventana"; else -> "paso" })
+                    .put("tipo", opening.styleId?.let { document.openingStyle(it)?.name } ?: JSONObject.NULL)
+                    .put("muro", opening.hostWallId.value)
+                    .put("desdeInicioDelMuroMm", mm(opening.offsetFromStartMm))
+                    .put("anchoMm", mm(opening.widthMm))
+                    .put("altoMm", mm(opening.heightMm))
+                    .put("alfeizarMm", (opening.sillHeightMm as? BimSillHeight.Defined)?.let { mm(it.valueMm) }
+                        ?: JSONObject.NULL)
+            })
+        }
+        if (wants("recintos")) {
+            val faces = projection(document, level)?.let { projected ->
+                BimRoomGeometry.faces(
+                    projected.wallRegions,
+                    document.draftingItems().filterIsInstance<BimRoomSeparator>().filter { it.levelId == level.id }
+                )
+            }.orEmpty()
+            out.put("recintos", array(BimRoomReport.rows(document, level.id, faces)) { row ->
+                JSONObject()
+                    .put("numero", row.room.number)
+                    .put("nombre", row.room.name)
+                    .put("superficieM2", row.areaMm2?.let { (it / 10_000.0).roundToLong() / 100.0 } ?: JSONObject.NULL)
+                    .put("punto", row.room.location?.let(::point) ?: JSONObject.NULL)
+            })
+        }
+        if (wants("forjados")) out.put("forjados", array(document.slabs().filter { it.levelId == level.id }) { slab ->
+            JSONObject()
+                .put("id", slab.id.value)
+                .put("nombre", slab.name)
+                .put("tipo", slab.typeId?.let { document.slabType(it)?.name } ?: "Genérico")
+                .put("espesorMm", mm(slab.thicknessMm))
+                .put("caraSuperiorMm", mm(slab.topOffsetMm))
+                .put("punto", point(slab.location))
+                .put("contornoPropio", array(slab.outline, ::point))
+        })
+        if (wants("elementos")) out.put("elementos", array(document.elements().filter { it.levelId == level.id }) { element ->
+            val item = JSONObject()
+                .put("id", element.id.value)
+                .put("nombre", element.name)
+                .put("punto", point(element.location))
+            when (element) {
+                is BimColumn -> item.put("clase", "pilar")
+                    .put("circular", element.circular)
+                    .put("anchoMm", mm(element.widthMm))
+                    .put("fondoMm", mm(element.depthMm))
+                    .put("alturaMm", mm(element.heightMm))
+                    .put("giroGrados", element.rotationDeg)
+                is BimBeam -> item.put("clase", "viga")
+                    .put("fin", point(element.end))
+                    .put("anchoMm", mm(element.widthMm))
+                    .put("cantoMm", mm(element.depthMm))
+                is BimRoof -> item.put("clase", "cubierta")
+                    .put("forma", element.form.label)
+                    .put("pendientePorCiento", element.slopePercent)
+                    .put("espesorMm", mm(element.thicknessMm))
+                    .put("petoMm", mm(element.parapetMm))
+                is BimStair -> item.put("clase", "escalera")
+                    .put("trazado", element.shape.label)
+                    .put("anchoMm", mm(element.widthMm))
+                    .put("alturaSalvadaMm", mm(element.riseMm))
+                    .put("contrahuellas", element.riserCount)
+                    .put("huellaMm", mm(element.treadMm))
+                is BimObject -> item.put("clase", "objeto")
+                    .put("anchoMm", mm(element.widthMm))
+                    .put("fondoMm", mm(element.depthMm))
+                    .put("alturaMm", mm(element.heightMm))
+                    .put("elevacionMm", mm(element.elevationMm))
+                    .put("giroGrados", element.rotationDeg)
+                is BimDrainage -> item.put("clase", element.part.label.lowercase())
+                    .put("diametroMm", mm(element.diameterMm))
+                    .put("longitudMm", mm(element.lengthMm))
+                else -> item.put("clase", "otro")
+            }
+        })
+        return out
+    }
+
+    private fun projection(document: BimDocument, level: BimLevel): BimPlanProjection? =
+        (BimPlanProjector.project(document, level.id) as? BimProjectionOutcome.Success)?.projection
+
+    /** Planta dibujada como en las láminas, sin marco, rótulo ni textos libres del usuario. */
+    private fun image(project: BimLinkProject, level: BimLevel): JSONObject {
+        val projected = requireNotNull(projection(project.document, level)) { "La planta no se puede proyectar." }
+        val settings = BimPlanSettings(scale = 100, hatched = true, tags = true)
+        val items = BimPlanSheetBuilder.build(
+            project.document, projected, settings, project.cutHeightMm, level.name,
+            BimPrintView(level.name, settings, setOf(BimPrintCategory.TEXTS))
+        ).items
+        val bounds = requireNotNull(bounds(items)) { "La planta «${level.name}» está vacía." }
+        val (from, to) = bounds
+        val margin = 5.0
+        val width = to.xMm - from.xMm + 2 * margin
+        val height = to.yMm - from.yMm + 2 * margin
+        val unit = minOf(IMAGE_PX / maxOf(width, height), 16.0)
+        val bitmap = Bitmap.createBitmap(
+            maxOf(1, (width * unit).toInt()), maxOf(1, (height * unit).toInt()), Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        canvas.translate(((margin - from.xMm) * unit).toFloat(), ((margin - from.yMm) * unit).toFloat())
+        BimSheetRenderer.drawItems(canvas, items, unit.toFloat(), 1f)
+        val png = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
+        bitmap.recycle()
+        return content(
+            JSONObject().put("type", "image").put("mimeType", "image/png")
+                .put("data", Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP))
+        )
+    }
+
+    /** Rectángulo en mm de papel que ocupan los trazos. */
+    private fun bounds(items: List<BimSheetItem>): Pair<BimPoint2, BimPoint2>? {
+        val points = items.flatMap { item ->
+            when (item) {
+                is BimSheetPath -> item.rings.flatten()
+                is BimSheetHatch -> item.rings.flatten()
+                is BimSheetArc -> listOf(
+                    BimPoint2(item.center.xMm - item.radiusMm, item.center.yMm - item.radiusMm),
+                    BimPoint2(item.center.xMm + item.radiusMm, item.center.yMm + item.radiusMm)
+                )
+                is BimSheetText -> listOf(item.anchor)
+            }
+        }
+        if (points.isEmpty()) return null
+        return BimPoint2(points.minOf { it.xMm }, points.minOf { it.yMm }) to
+            BimPoint2(points.maxOf { it.xMm }, points.maxOf { it.yMm })
+    }
+}
