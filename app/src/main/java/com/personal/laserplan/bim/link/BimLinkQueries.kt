@@ -20,7 +20,7 @@ import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimRoof
-import com.personal.laserplan.geometry.bim.BimRoomGeometry
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.bim.BimRoomReport
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimSheetArc
