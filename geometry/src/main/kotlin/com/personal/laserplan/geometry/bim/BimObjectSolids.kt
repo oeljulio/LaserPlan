@@ -172,13 +172,15 @@ internal object BimPartVolumes {
         return Volume(faces, edges, cells)
     }
 
+    /** Deja la parte con distancia no positiva; lo que está a menos de [EPS] cuenta como encima del plano. */
     private fun clip(points: List<Vec>, distance: (Vec) -> Double): List<Vec> {
         val result = ArrayList<Vec>()
+        fun measured(p: Vec) = distance(p).let { if (abs(it) <= EPS) 0.0 else it }
         for (i in points.indices) {
             val a = points[i]
             val b = points[(i + 1) % points.size]
-            val da = distance(a)
-            val db = distance(b)
+            val da = measured(a)
+            val db = measured(b)
             if (da <= 0.0) result += a
             if ((da < 0.0 && db > 0.0) || (da > 0.0 && db < 0.0)) result += a + (b - a) * (da / (da - db))
         }
@@ -198,22 +200,31 @@ internal object BimPartVolumes {
         var rest = face.points
         for (plane in cell) {
             val flat = rest.all { abs(plane.distance(it)) <= EPS }
-            // Una cara que solo se toca con el hueco por el otro lado no se toca.
-            val out = if (flat && face.normal.dot(plane.normal) < 0) rest
-            else clip(rest) { EPS - plane.distance(it) }
-            if (solid(out)) result += Face(out, face.normal)
-            if (flat && face.normal.dot(plane.normal) < 0) return result
-            rest = clip(rest) { plane.distance(it) - EPS }
-            if (!solid(rest)) break
+            // Plana sobre el hueco: si mira como él, se quita; si mira al revés, solo se toca.
+            if (flat && face.normal.dot(plane.normal) < 0) {
+                result += Face(rest, face.normal)
+                return result
+            }
+            if (!flat) {
+                val out = clip(rest) { -plane.distance(it) }
+                if (solid(out)) result += Face(out, face.normal)
+                rest = clip(rest) { plane.distance(it) }
+                if (!solid(rest)) break
+            }
         }
         return result
     }
 
-    /** La parte de [face] estrictamente dentro de [cell]. */
+    /** La parte de [face] dentro de [cell] sin contar la piel de la pieza. */
     private fun inside(face: Face, cell: List<Plane>): Face? {
         var rest = face.points
         for (plane in cell) {
-            rest = clip(rest) { plane.distance(it) + if (plane.internal) -EPS else EPS }
+            if (rest.all { abs(plane.distance(it)) <= EPS }) {
+                // Entre dos trozos de la misma pieza se cuenta una sola vez.
+                if (!plane.internal || face.normal.dot(plane.normal) < 0) return null
+                continue
+            }
+            rest = clip(rest) { plane.distance(it) }
             if (!solid(rest)) return null
         }
         return Face(rest, face.normal)
