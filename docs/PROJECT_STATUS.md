@@ -1,6 +1,6 @@
 # LaserPlan — Estado del proyecto
 
-Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
+Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
@@ -8,7 +8,7 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 
 - Herramienta «Objeto» (Arquitectura): 23 objetos de baño, cocina y muebles. Los de pared se apoyan en la cara del muro y se arriman al rincón o al objeto vecino; se mueven, giran, copian y borran.
 - Ficha: ancho, fondo, alto, altura sobre el suelo, tipos y «Editar objeto».
-- Editor: piezas (cajas y cilindros verticales) sujetas a un lado, al centro o estiradas; acabados; tipos; vista previa giratoria. Al guardar uno usado se elige cambiar todos o hacer una copia.
+- Editor: piezas (cajas, cilindros y contornos) sujetas a un lado, al centro o estiradas; acabados; tipos; vista previa giratoria. Al guardar uno usado se elige cambiar todos o hacer una copia.
 - Dibujo en planta derivado de las piezas (lo tapado no se dibuja; lo que está sobre el corte, a rayas).
 - Las definiciones usadas y las propias se guardan dentro del proyecto. Formato nativo 43, solo si hay objetos.
 - Huecos reales (cualquier pieza puede ser «Hueco» y vacía las anteriores), cilindros tumbados a lo ancho o a lo fondo y contornos libres con puntos rectos o curvos, extruidos en planta, de frente o de lado.
@@ -17,6 +17,11 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 - Colocación desde la vista 3D («Objeto»), apuntando al suelo del nivel activo.
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
+
+## Conexión con Claude (diseño propuesto, sin aprobar ni programar)
+
+- Internet y un servidor propio, gratuito, opcional y con clave quedan permitidos (2027-01-02); la app sigue funcionando sin conexión.
+- Propuesta: servidor MCP como buzón; la app valida y aplica las órdenes. Detalle y decisiones pendientes en `diseno-conexion-claude.md`, en el proyecto de claude.ai.
 
 ## Etiquetas (en `main`; probadas y aprobadas el 2027-01-01)
 
@@ -92,25 +97,9 @@ sigue a las referencias); el color de las cubiertas es solo de pantalla, las lá
 
 ## Ramas
 
-`bim/forjado-sanitario` está unida a `main` (`a549917`), a petición del usuario; CI #639
-`52985722155` correcta sobre ese commit. `bim/acabados` (que incluye `bim/contraventanas`) se unió a `main`
-el 2026-12-31, a petición del usuario, tras probarla en el móvil.
-
-`main` (`8a50e34`) incluye desde el 2026-12-31, a petición del usuario, el trabajo de
-`bim/vivienda-prueba`: caso de referencia, pluviales, planta de cubiertas, cubierta por capas,
-hormigón de limpieza y cerramiento del solar. CI #632 `52968528767` correcta sobre ese commit,
-APK Debug (artefacto `18330678685`) con la firma habitual. El usuario vio las pantallas en el
-móvil («está bastante bien»).
-
-El push a `main` ya lanza la CI: no lanzarla además a mano.
-
-`bim/barandillas` (cerrajería) está unida a `main` (`80bc8a6`) desde el 2026-12-31, a petición del
-usuario, que dio la prueba en el móvil por buena. CI #634 `52972739478` correcta sobre ese commit,
-APK Debug (artefacto `18332423881`) con la firma habitual.
-
-`bim/forjado-sanitario` (desde `main`): forjado sanitario (formato 34). CI #638 `52984280840`
-correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
-(`a549917`).
+- `main`: todo lo de este documento salvo lo indicado como no unido. El push de código a `main` ya lanza la CI: no lanzarla además a mano.
+- `bim/editor-objetos`: sin unir; pendiente de prueba en el móvil.
+- Ya unidas a `main`, se pueden borrar: `bim/3d-pilares`, `bim/cotas`, `bim/etiquetas`, `bim/pendientes-azotea`, `bim/vistas-unificadas`.
 
 ## Nudo pilar-zuncho y maqueta de uniones (en `main`; probado en el móvil)
 
@@ -402,7 +391,7 @@ y 18,41). La medición del proyecto da 61,45 m² a 2,20 m y no incluye el segund
 - Arquitectura: muros por tipos y capas, puertas, ventanas y pasos, recintos.
 - Forjados, cubiertas planas e inclinadas, petos, barandillas, escaleras y huecos.
 - Planta cortada del 3D, vista 3D (Filament), ocultar por elemento o categoría.
-- Cotas, textos y áreas; plano de planta y PDF a escala.
+- Cotas, etiquetas, textos y áreas; plano de planta y PDF a escala.
 - Lista de vistas; cada vista se edita sobre la planta real, con su recuadro ajustable,
   su escala, sus ocultos y sus cotas y notas.
 - Láminas A4–A1 con cajetín, norte, escala gráfica y cuadros de carpintería y pilares.

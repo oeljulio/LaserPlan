@@ -6,7 +6,7 @@ mismo cambio que añada una versión.
 ## Edificio: `laserplan-bim`
 
 JSON determinista con SHA-256. Se escribe la versión más baja que admite el contenido (mínimo
-2) y se leen de la 1 a la 39. Guardado atómico con copia de seguridad. No se acepta el formato
+2) y se leen de la 1 a la 43. Guardado atómico con copia de seguridad. No se acepta el formato
 anterior a BIM (`laserplan-plan`).
 
 | Versión | Se usa cuando hay |
@@ -50,13 +50,17 @@ anterior a BIM (`laserplan-plan`).
 | 37 | Tipos de pilar y viga (`sectionTypes` y `typeId` en la pieza); solo si hay alguno. En `main` |
 | 38 | Tipos de escalera, barandilla y puerta de cerrajería (`partTypes` y `typeId` en la pieza); solo si hay alguno |
 | 39 | Tipos de falso techo y alicatado; solo si hay alguno |
+| 40 | Peto rematado con el enfoscado, sin albardilla; solo si se usa |
+| 41 | Pendientes automáticas de cubiertas planas; solo si se activan |
+| 42 | Etiquetas de puertas, ventanas, pilares y recintos; solo si hay alguna |
+| 43 | Objetos paramétricos y sus definiciones; solo si hay alguno. En `bim/editor-objetos`, sin unir |
 
 Si el archivo principal no se puede leer (dañado o de una versión más nueva), se abre la copia
 anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ilegible-<id>`.
 
 ## Láminas: `laminas.json` (`laserplan-sheets`)
 
-Vistas y láminas, aparte del edificio. Lee de la 1 a la 7; una APK anterior no lee una versión
+Vistas y láminas, aparte del edificio. Lee de la 1 a la 10 (8: opciones de vista; 9: detalle por vista; 10: alturas de corte propias); una APK anterior no lee una versión
 mayor que la suya ni la sobrescribe. Un archivo ilegible se conserva.
 
 | Versión | Añade |
