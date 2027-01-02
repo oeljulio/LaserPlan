@@ -11,6 +11,8 @@ import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrainage
 import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimObject
+import com.personal.laserplan.geometry.bim.BimObjectCatalog
+import com.personal.laserplan.geometry.bim.BimObjectMount
 import com.personal.laserplan.geometry.bim.BimOpeningCatalog
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimPlanProjection
@@ -24,12 +26,15 @@ import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimRoomReport
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
+import com.personal.laserplan.geometry.bim.BimSectionKind
+import com.personal.laserplan.geometry.bim.BimSectionTypeCatalog
 import com.personal.laserplan.geometry.bim.BimSheetArc
 import com.personal.laserplan.geometry.bim.BimSheetHatch
 import com.personal.laserplan.geometry.bim.BimSheetItem
 import com.personal.laserplan.geometry.bim.BimSheetPath
 import com.personal.laserplan.geometry.bim.BimSheetText
 import com.personal.laserplan.geometry.bim.BimSillHeight
+import com.personal.laserplan.geometry.bim.BimSlabCatalog
 import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimWallCatalog
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
@@ -140,7 +145,35 @@ object BimLinkQueries {
                         .put("origen", source)
                 )
             }
+        val sections = JSONArray()
+        (document.sectionTypes().map { it to "proyecto" } + BimSectionTypeCatalog.templates.map { it to "catálogo" })
+            .forEach { (type, source) ->
+                sections.put(
+                    JSONObject().put("nombre", type.name)
+                        .put("clase", if (type.kind == BimSectionKind.COLUMN) "pilar" else "viga")
+                        .put("anchoMm", mm(type.widthMm)).put("fondoOCantoMm", mm(type.depthMm))
+                        .put("origen", source)
+                )
+            }
+        val slabs = JSONArray()
+        document.slabTypes().forEach {
+            slabs.put(JSONObject().put("nombre", it.name).put("espesorMm", mm(it.thicknessMm)).put("origen", "proyecto"))
+        }
+        BimSlabCatalog.templates.forEach { template ->
+            slabs.put(
+                JSONObject().put("nombre", template.name)
+                    .put("espesorMm", mm(template.layers.sumOf { it.thicknessMm })).put("origen", "catálogo")
+            )
+        }
+        val objects = JSONArray()
+        (document.objectDefinitions() + BimObjectCatalog.all).distinctBy { it.id }.forEach {
+            objects.put(
+                JSONObject().put("nombre", it.name).put("anchoMm", mm(it.widthMm)).put("fondoMm", mm(it.depthMm))
+                    .put("altoMm", mm(it.heightMm)).put("contraPared", it.mount == BimObjectMount.WALL)
+            )
+        }
         return JSONObject().put("muros", walls).put("puertasYVentanas", openings)
+            .put("pilaresYVigas", sections).put("forjadosYCubiertas", slabs).put("objetos", objects)
     }
 
     private fun list(project: BimLinkProject, level: BimLevel, what: String): JSONObject {
@@ -232,6 +265,7 @@ object BimLinkQueries {
                     .put("alturaSalvadaMm", mm(element.riseMm))
                     .put("contrahuellas", element.riserCount)
                     .put("huellaMm", mm(element.treadMm))
+                    .put("direccionGrados", element.directionDeg)
                 is BimObject -> item.put("clase", "objeto")
                     .put("anchoMm", mm(element.widthMm))
                     .put("fondoMm", mm(element.depthMm))
@@ -244,6 +278,14 @@ object BimLinkQueries {
                 else -> item.put("clase", "otro")
             }
         })
+        level.foundation?.takeIf { what == "todo" || what == "elementos" }?.let {
+            out.put(
+                "cimentacion",
+                JSONObject().put("zapataLadoMm", mm(it.footingSideMm)).put("zapataCantoMm", mm(it.footingDepthMm))
+                    .put("riostraAnchoMm", mm(it.beamWidthMm)).put("riostraAltoMm", mm(it.beamHeightMm))
+                    .put("soleraMm", mm(it.slabMm)).put("encachadoMm", mm(it.gravelMm))
+            )
+        }
         return out
     }
 

@@ -50,20 +50,22 @@ class BimLinkPlan(
  * Traduce órdenes en lenguaje de obra (milímetros) a comandos BIM. Cada orden se
  * prueba sobre una copia; si una falla, no se aplica ninguna. No corrige medidas.
  */
-class BimLinkOrders private constructor(private var document: BimDocument) {
+class BimLinkOrders private constructor(document: BimDocument) {
+    internal var document: BimDocument = document
+        private set
     private val commands = ArrayList<BimCommand>()
     private val created = JSONArray()
-    private val notes = LinkedHashSet<String>()
-    private val references = HashMap<String, String>()
+    internal val notes = LinkedHashSet<String>()
+    internal val references = HashMap<String, String>()
 
-    private fun apply(command: BimCommand) {
+    internal fun apply(command: BimCommand) {
         val result = BimCommandProcessor.execute(document, command)
         result.diagnostics.filter { it.severity != BimDiagnosticSeverity.INFO }.forEach { notes += it.message }
         document = result.document
         commands += command
     }
 
-    private fun record(order: JSONObject, kind: String, id: String) {
+    internal fun record(order: JSONObject, kind: String, id: String) {
         val ref = order.optString("ref")
         val item = JSONObject().put("clase", kind).put("id", id)
         if (ref.isNotEmpty()) {
@@ -90,28 +92,28 @@ class BimLinkOrders private constructor(private var document: BimDocument) {
             "recinto" -> newRoom(order)
             "cambiar_recinto" -> apply(BimCommand.PutSpace(room(order).copy(name = text(order, "nombre"))))
             "borrar_recinto" -> apply(BimCommand.RemoveSpace(room(order).id))
-            else -> throw IllegalArgumentException("No existe la orden «$op».")
+            else -> require(build(op, order)) { "No existe la orden «$op»." }
         }
     }
 
     // --- Lectura de datos ---
 
-    private fun number(order: JSONObject, name: String): Double {
+    internal fun number(order: JSONObject, name: String): Double {
         val value = (order.opt(name) as? Number)?.toDouble()
         require(value != null && value.isFinite()) { "Falta el número «$name»." }
         return value
     }
 
-    private fun optional(order: JSONObject, name: String): Double? =
+    internal fun optional(order: JSONObject, name: String): Double? =
         if (order.has(name)) number(order, name) else null
 
-    private fun text(order: JSONObject, name: String): String {
+    internal fun text(order: JSONObject, name: String): String {
         val value = order.optString(name).trim()
         require(value.isNotEmpty()) { "Falta «$name»." }
         return value
     }
 
-    private fun point(order: JSONObject, name: String): BimPoint2 {
+    internal fun point(order: JSONObject, name: String): BimPoint2 {
         val pair = order.optJSONArray(name)
         val x = (pair?.opt(0) as? Number)?.toDouble()
         val y = (pair?.opt(1) as? Number)?.toDouble()
@@ -119,7 +121,7 @@ class BimLinkOrders private constructor(private var document: BimDocument) {
         return BimPoint2(x, y)
     }
 
-    private fun level(order: JSONObject, name: String): BimLevel {
+    internal fun level(order: JSONObject, name: String): BimLevel {
         val asked = text(order, name)
         val id = references[asked] ?: asked
         return document.levels().firstOrNull { it.id.value == id }

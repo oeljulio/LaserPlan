@@ -2,8 +2,15 @@ package com.personal.laserplan.bim.link
 
 import com.personal.laserplan.bim.project.BimProjectStore
 import com.personal.laserplan.bim.project.BimProjectsViewModel
+import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimCommandProcessor
 import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimObject
+import com.personal.laserplan.geometry.bim.BimObjectCatalog
 import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimStair
 import java.nio.file.Files
 import org.json.JSONArray
 import org.json.JSONObject
@@ -57,7 +64,7 @@ class BimLinkOrdersTest {
         val orders = room(level)
         for (i in 0..3) orders.getJSONObject(i).put("nivel", level)
         val plan = BimLinkOrders.plan(empty, orders)
-        val done = com.personal.laserplan.geometry.bim.BimCommandProcessor.execute(empty, plan.command).document
+        val done = BimCommandProcessor.execute(empty, plan.command).document
         assertEquals(4, done.walls().size)
         assertEquals("Las esquinas comparten nodo", 4, done.nodes().size)
         assertEquals(
@@ -112,5 +119,53 @@ class BimLinkOrdersTest {
         projects.editor.undo()
         assertEquals(0, projects.editor.state.document.walls().size)
         projects.editor.shutdown()
+    }
+
+    private fun order(op: String, vararg pairs: Pair<String, Any>) =
+        JSONObject().put("op", op).also { json -> pairs.forEach { json.put(it.first, it.second) } }
+
+    private fun p(x: Int, y: Int) = JSONArray().put(x).put(y)
+
+    @Test
+    fun unaCasaPequenaConEstructuraCubiertaEscaleraYObjetos() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().name
+        val orders = JSONArray()
+        listOf(
+            wall("s", 0, 0, 6000, 0), wall("e", 6000, 0, 6000, 5000), wall("n", 6000, 5000, 0, 5000),
+            wall("o", 0, 5000, 0, 0)
+        ).forEach { orders.put(it.put("nivel", level)) }
+        orders.put(order("pilar", "nivel" to level, "punto" to p(0, 0), "tipo" to "Pilar 30×30", "ref" to "p1"))
+        orders.put(order("pilar", "nivel" to level, "punto" to p(6000, 0), "ref" to "p2"))
+        orders.put(order("viga", "nivel" to level, "inicio" to p(0, 0), "fin" to p(6000, 0), "cantoMm" to 400))
+        orders.put(order("cimentacion", "zapataLadoMm" to 1200))
+        orders.put(order("cubierta", "nivel" to level, "punto" to p(3000, 2500), "forma" to "plana", "petoMm" to 1000, "tipo" to "Azotea transitable"))
+        orders.put(order("escalera", "nivel" to level, "punto" to p(1000, 1000), "trazado" to "recta", "direccionGrados" to 0))
+        orders.put(order("objeto", "nivel" to level, "objeto" to BimObjectCatalog.all.first().name, "punto" to p(3000, 2500)))
+        orders.put(order("mover_elemento", "elemento" to "p2", "dxMm" to -500, "dyMm" to 0))
+        val plan = BimLinkOrders.plan(empty, orders)
+        val done = BimCommandProcessor.execute(empty, plan.command).document
+        val elements = done.elements()
+        assertEquals(2, elements.filterIsInstance<BimColumn>().size)
+        assertEquals(1, elements.filterIsInstance<BimBeam>().size)
+        assertEquals(1, elements.filterIsInstance<BimRoof>().size)
+        assertEquals(1, elements.filterIsInstance<BimStair>().size)
+        assertEquals(1, elements.filterIsInstance<BimObject>().size)
+        assertEquals(1200.0, done.levels().single().foundation!!.footingSideMm, 0.001)
+        assertTrue(elements.filterIsInstance<BimColumn>().any { it.location.xMm == 5500.0 })
+    }
+
+    @Test
+    fun unForjadoSeCreaCambiaYBorraPorContorno() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().name
+        val contour = JSONArray().put(p(0, 0)).put(p(4000, 0)).put(p(4000, 3000)).put(p(0, 3000))
+        val orders = JSONArray()
+            .put(order("forjado", "nivel" to level, "contorno" to contour, "ref" to "f"))
+            .put(order("cambiar_forjado", "forjado" to "f", "grosorMm" to 250))
+        val done = BimCommandProcessor.execute(empty, BimLinkOrders.plan(empty, orders).command).document
+        assertEquals(250.0, done.slabs().single().thicknessMm, 0.001)
+        val removed = BimLinkOrders.plan(done, JSONArray().put(order("borrar_forjado", "forjado" to "Forjado 1")))
+        assertEquals(0, BimCommandProcessor.execute(done, removed.command).document.slabs().size)
     }
 }

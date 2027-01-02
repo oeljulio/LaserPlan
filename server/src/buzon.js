@@ -35,7 +35,7 @@ export const TOOLS = [
   },
   {
     name: 'tipos',
-    description: 'Tipos de muro, puerta y ventana disponibles, con sus medidas.',
+    description: 'Tipos de muro, puerta, ventana, pilar, viga, forjado y cubierta, y objetos disponibles.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
@@ -51,6 +51,18 @@ cambiar_muro {muro, longitudMm?, grosorMm?, alturaMm?, voltear?}; mover_muro {mu
 hueco {clase: puerta|ventana|paso, nivel + centro [x,y]  o  muro + desdeInicioMm, tipo?, anchoMm?, altoMm?, alfeizarMm?, abreHacia [x,y]?, bisagraAlFinal?, ref?}  (anchoMm y altoMm son del hueco de obra)
 cambiar_hueco {hueco, desdeInicioMm?, anchoMm?, altoMm?, alfeizarMm?, abreHacia?, bisagraAlFinal?}; borrar_hueco {hueco}
 recinto {nivel, punto, nombre?, ref?}; cambiar_recinto {recinto, nombre}; borrar_recinto {recinto}
+Estructura y cubiertas:
+pilar {nivel, punto, tipo? o anchoMm?, fondoMm?, circular?, giroGrados?, alturaMm?}
+viga {nivel, inicio, fin, tipo? o anchoMm?, cantoMm?}
+forjado {nivel, punto dentro de los muros o contorno [[x,y],...], tipo? o grosorMm?, caraSuperiorMm?}; cambiar_forjado {forjado, tipo?, grosorMm?, caraSuperiorMm?}; borrar_forjado {forjado}
+cubierta {nivel, punto o contorno, forma plana|un_agua|dos_aguas|cuatro_aguas, pendientePorCiento?, direccionGrados?, aleroMm?, petoMm?, tipo?}
+hueco_forjado {nivel, centro, anchoMm, fondoMm, giroGrados?}
+escalera {nivel, punto (arranque), trazado recta|L|U, direccionGrados?, giraIzquierda?, anchoMm?, huellaMm?, usoRestringido?}; con encajar:true, punto es cualquiera dentro del recuadro de muros y se elige sola la posición
+cimentacion {zapataLadoMm?, zapataCantoMm?, riostraAnchoMm?, riostraAltoMm?, soleraMm?, encachadoMm?, limpiezaMm?, caraSuperiorZapataMm?}  (bajo la planta más baja; zapatas bajo los pilares); quitar_cimentacion {}
+objeto {nivel, objeto (nombre de «tipos»), punto (centro), giroGrados?, anchoMm?, fondoMm?, altoMm?, elevacionMm?}
+mover_elemento {elemento, dxMm, dyMm}; girar_elemento {elemento, giroGrados}; borrar_elemento {elemento}
+cambiar_elemento {elemento, y solo las medidas propias de su clase: anchoMm, fondoMm, cantoMm, alturaMm, altoMm, elevacionMm, huellaMm, forma, pendientePorCiento, direccionGrados, aleroMm, petoMm}
+No hay órdenes para desagües, barandillas, cerrajería, falsos techos ni alicatados.
 Una «ref» da nombre a lo creado para usarlo en órdenes posteriores del mismo lote.`,
     inputSchema: {
       type: 'object',
@@ -295,7 +307,7 @@ ${message ? `<p style="color:#b00020">${escape(message)}</p>` : ''}
         return reply({
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'LaserPlan', version: '0.2.0' },
+          serverInfo: { name: 'LaserPlan', version: '0.3.0' },
           instructions: 'Consulta y modela el proyecto BIM abierto en LaserPlan. Medidas en milímetros. Modifica solo lo que el usuario pida y comprueba el resultado con listar o ver.',
         });
       }
