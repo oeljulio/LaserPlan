@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimDrainagePlacement
 import com.personal.laserplan.geometry.bim.BimObjects
 import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimCommand
@@ -116,8 +117,6 @@ internal fun BimEditorViewModel.elementsAt(
  */
 internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Double) {
     val tool = state.activeTool
-    val level = state.document.level(state.activeLevelId) ?: return
-    val pieces = state.document.elements().filterIsInstance<BimDrainage>()
     val diverting = state.divertPipe?.let { state.document.element(it) as? BimDrainage }
     if (diverting != null) {
         state = state.copy(divertPipe = null)
@@ -143,78 +142,26 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
         selectElement(existing.id)
         return
     }
-    fun name(): String {
-        val used = pieces.map { it.name }.toSet()
-        return generateSequence(1) { it + 1 }.map { part.label + " " + it }.first { it !in used }
+    val start = state.beamStart
+    if (BimDrainagePlacement.linear(part) && start == null) {
+        BimDrainagePlacement.refusal(state.document, state.activeLevelId, part, point)
+            ?.let { return showMessage(it) }
+        state = state.copy(
+            beamStart = point,
+            message = "Toca el final " + (if (part == BimDrainPart.GUTTER) "del canalón" else "de la canaleta") +
+                ", donde desagua."
+        )
+        return
     }
-    fun roofAt(at: BimPoint2) = BimDrainageGeometry.surface(state.document, state.activeLevelId, at)
-    val piece = when (part) {
-        BimDrainPart.DRAIN -> {
-            if (roofAt(point) == null) return showMessage("Aquí no hay cubierta.")
-            BimDrainage(
-                BimBuildingId.generate(), name(), state.activeLevelId, point, part,
-                BimDrainage.DRAIN_OUTLET_MM, BimDrainage.DRAIN_GRATE_MM
-            )
-        }
-        BimDrainPart.GUTTER -> {
-            val start = state.beamStart
-            if (start == null) {
-                if (roofAt(point) == null) return showMessage("Aquí no hay cubierta.")
-                state = state.copy(beamStart = point, message = "Toca el final del canalón, donde desagua.")
-                return
-            }
+    val piece = try {
+        if (start != null && BimDrainagePlacement.linear(part)) {
             state = state.copy(beamStart = null)
-            if (start.distanceTo(point) < 100.0) return showMessage("Canalón cancelado.")
-            BimDrainage(
-                BimBuildingId.generate(), name(), state.activeLevelId, start, part, BimDrainage.DRAIN_OUTLET_MM,
-                BimDrainage.GUTTER_WIDTH_MM, BimDrainage.GUTTER_DEPTH_MM, point,
-                BimDrainage.GUTTER_SLOPE_PERCENT
-            )
-        }
-        BimDrainPart.CHANNEL -> {
-            fun floor(at: BimPoint2) = BimDrainageGeometry.floorTop(state.document, state.activeLevelId, at)
-            val start = state.beamStart
-            if (start == null) {
-                if (floor(point) == null) return showMessage("Aquí no hay forjado ni solera dibujada.")
-                state = state.copy(beamStart = point, message = "Toca el final de la canaleta, donde desagua.")
-                return
-            }
-            state = state.copy(beamStart = null)
-            if (start.distanceTo(point) < 100.0) return showMessage("Canaleta cancelada.")
-            BimDrainage(
-                BimBuildingId.generate(), name(), state.activeLevelId, start, part, BimDrainage.CHANNEL_OUTLET_MM,
-                BimDrainage.CHANNEL_WIDTH_MM, BimDrainage.CHANNEL_DEPTH_MM, point
-            )
-        }
-        BimDrainPart.OVERFLOW -> {
-            val surface = roofAt(point) ?: return showMessage("Aquí no hay cubierta.")
-            if (surface.roof.parapetMm <= 0.0) return showMessage("Esa cubierta no tiene peto.")
-            val (from, to) = BimDrainageGeometry.overflowAt(surface.ring, point)
-                ?: return showMessage("Toca junto al peto.")
-            BimDrainage(
-                BimBuildingId.generate(), name(), state.activeLevelId, from, part, BimDrainage.OVERFLOW_MM,
-                depthMm = BimDrainage.OVERFLOW_HEIGHT_MM, end = to, slopePercent = 1.0
-            )
-        }
-        BimDrainPart.DOWNPIPE -> {
-            val drain = pieces.filter { it.part == BimDrainPart.DRAIN }
-                .filter { it.location.distanceTo(point) <= maxOf(toleranceMm, 400.0) }
-                .minByOrNull { it.location.distanceTo(point) }
-            val at = drain?.location ?: point
-            val top = roofAt(at)?.let { BimDrainageGeometry.outletAt(it, pieces, at) }
-                ?: (level.elevationMm + (level.heightMm ?: 2600.0))
-            // Baja hasta la planta más baja que tenga muros.
-            val ground = state.document.levels().filter { floor -> state.document.walls().any { it.levelId == floor.id } }
-                .minOfOrNull { it.elevationMm } ?: level.elevationMm
-            if (top - ground < 500.0) return showMessage("No hay altura para una bajante aquí.")
-            BimDrainage(
-                BimBuildingId.generate(), name(), state.activeLevelId, at, part, BimDrainage.PIPE_MM,
-                route = listOf(
-                    BimPoint3(at.xMm, at.yMm, top - 150.0 - level.elevationMm),
-                    BimPoint3(at.xMm, at.yMm, ground - level.elevationMm)
-                )
-            )
-        }
+            BimDrainagePlacement.piece(state.document, state.activeLevelId, part, start, point)
+        } else BimDrainagePlacement.piece(
+            state.document, state.activeLevelId, part, point, reachMm = maxOf(toleranceMm, 400.0)
+        )
+    } catch (error: IllegalArgumentException) {
+        return showMessage(error.message ?: "No se pudo colocar.")
     }
     runWallCommand(BimBuildingCommands.put(state.document, piece), "«" + piece.name + "» creado.")
 }

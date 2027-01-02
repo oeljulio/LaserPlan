@@ -1,5 +1,15 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimSillHeight
+import com.personal.laserplan.geometry.bim.BimOpeningPlacement
+import com.personal.laserplan.geometry.bim.BimOpeningId
+import com.personal.laserplan.geometry.bim.BimOpening
+import com.personal.laserplan.bim.presentation.previewOpeningOn
+import com.personal.laserplan.bim.presentation.placeOpening
+import com.personal.laserplan.bim.presentation.moveOpeningTo
+import com.personal.laserplan.bim.presentation.BimEditorTool
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.max
@@ -131,6 +141,38 @@ internal fun BimVerticalPane(
             content.origin.yMm - (content.heightMm / 2 + below) * view.scale
         )
     }
+    // Hueco que se está arrastrando: cómo quedaría y cuánto se ha movido el dedo.
+    var moving by remember(viewId) { mutableStateOf<BimOpening?>(null) }
+    var shift by remember(viewId) { mutableStateOf(Offset.Zero) }
+    /** Punto del dibujo, en mm, que hay bajo el punto de pantalla. */
+    fun drawingAt(at: Offset): BimPoint2? = camera?.let { (scale, centre) ->
+        BimPoint2(centre.xMm + (at.x - size.width / 2.0) / scale, centre.yMm - (at.y - size.height / 2.0) / scale)
+    }
+    val grab by rememberUpdatedState { at: Offset ->
+        val opening = viewModel.state.selectedOpeningId
+        val point = drawingAt(at)
+        val scale = camera?.first
+        val points = outline.flatten()
+        if (opening == null || point == null || scale == null || points.isEmpty() ||
+            viewModel.state.activeTool != BimEditorTool.SELECT
+        ) null
+        else opening.takeIf {
+            val margin = FINGER_PX / scale
+            point.xMm in points.minOf { p -> p.xMm } - margin..points.maxOf { p -> p.xMm } + margin &&
+                point.yMm in points.minOf { p -> p.yMm } - margin..points.maxOf { p -> p.yMm } + margin
+        }
+    }
+    val drag by rememberUpdatedState { opening: BimOpeningId, by: Offset ->
+        val scale = camera?.first
+        val scene = drawn?.second
+        if (scale != null && scene != null) {
+            shift = by
+            moving = BimElevationBuilder.dragged(
+                viewModel.state.document, scene, view, opening,
+                by.x / scale, -by.y / scale, view.hidden(viewModel.state.document)
+            )
+        }
+    }
     val tap by rememberUpdatedState { at: Offset ->
         val current = camera
         val scene = drawn?.second
@@ -139,6 +181,20 @@ internal fun BimVerticalPane(
             val s = centre.xMm + (at.x - size.width / 2.0) / scale
             val z = centre.yMm - (at.y - size.height / 2.0) / scale
             val hidden = view.hidden(state.document)
+            if (viewModel.state.activeTool == BimEditorTool.OPENING) {
+                val wall = BimElevationBuilder.pick(scene, view, s, z, hidden)
+                    ?.let { id -> viewModel.state.document.walls().firstOrNull { it.id.value == id }?.id }
+                val point = wall?.let {
+                    BimElevationBuilder.onWall(viewModel.state.document, scene, view, it, s, hidden)
+                }
+                if (wall == null || point == null) {
+                    viewModel.showMessage("Toca un muro que se vea de frente.")
+                } else {
+                    viewModel.previewOpeningOn(wall, point)
+                    viewModel.placeOpening()
+                }
+                return@rememberUpdatedState
+            }
             // Con el dedo no se atina a lo estrecho: si no hay nada justo ahí, se busca alrededor.
             val near = listOf(0.0 to 0.0) + (1..8).map {
                 val angle = Math.PI * it / 4.0
@@ -171,6 +227,32 @@ internal fun BimVerticalPane(
                         )
                     }
                 }
+                // El último recibe antes el gesto: sobre el hueco elegido se mueve el hueco, no la vista.
+                .pointerInput(viewId) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val opening = grab(down.position) ?: return@awaitEachGesture
+                        var dragging = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            // Un segundo dedo deja el hueco donde estaba.
+                            if (event.changes.count { it.pressed } > 1) {
+                                moving = null
+                                return@awaitEachGesture
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val by = change.position - down.position
+                            if (!dragging && by.getDistance() > viewConfiguration.touchSlop) dragging = true
+                            if (dragging) {
+                                change.consume()
+                                drag(opening, by)
+                            }
+                            if (!change.pressed) break
+                        }
+                        moving?.let { viewModel.moveOpeningTo(it) }
+                        moving = null
+                    }
+                }
         ) {
             val (scale, centre) = camera ?: return@Canvas
             val shown = content ?: return@Canvas
@@ -195,7 +277,7 @@ internal fun BimVerticalPane(
             outline.forEach { ring ->
                 val path = Path()
                 ring.forEachIndexed { index, point ->
-                    val at = screen(point)
+                    val at = screen(point) + if (moving != null) shift else Offset.Zero
                     if (index == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
                 }
                 path.close()
@@ -222,6 +304,15 @@ internal fun BimVerticalPane(
                 if (view.hidesSomething) TextButton(onClick = viewModel::showAll) { Text("Mostrar todo") }
             }
             if (content == null) Text("Dibujando…", color = Color.Black)
+            moving?.let { opening ->
+                val gaps = BimOpeningPlacement.distances(state.document, opening)
+                val sill = (opening.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: 0.0
+                Text(
+                    "Alféizar ${sill.roundToInt()} · a los lados ${gaps.first.roundToInt()} y " +
+                        "${gaps.second.roundToInt()} mm",
+                    color = Color.Black, style = MaterialTheme.typography.titleSmall
+                )
+            }
             content?.warnings?.forEach {
                 Text(it, color = Color.Black, style = MaterialTheme.typography.labelMedium)
             }

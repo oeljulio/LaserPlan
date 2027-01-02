@@ -63,6 +63,9 @@ object BimElevationBuilder {
     /** Un pelo más allá, para no cortar justo por una cara. */
     private const val NUDGE_MM = 0.013
     private const val GROUND_REACH_MM = 2000.0
+    private const val STEP_MM = 10.0
+    /** Por debajo, el muro se ve casi de canto y no se puede situar nada en él. */
+    private const val MIN_FACING = 0.3
 
     /** Sistema del dibujo: origen en planta y dirección de la mirada. */
     private class Frame(val origin: BimPoint2, val look: BimPoint2) {
@@ -207,6 +210,56 @@ object BimElevationBuilder {
             }
         }
         return BimSectionGeometry.union(faces).flatten()
+    }
+
+    /** Posición horizontal en el dibujo del punto de planta [at]; nulo si la vista no dibuja nada. */
+    fun station(scene: BimScene, view: BimDrawingView, at: BimPoint2, hidden: Set<String> = emptySet()): Double? =
+        sight(scene, view, hidden)?.frame?.to(BimPoint3(at.xMm, at.yMm, 0.0))?.xMm
+
+    /** Punto del eje del muro [wallId] que se ve en [s]; nulo si el muro se mira de canto. */
+    fun onWall(
+        document: BimDocument, scene: BimScene, view: BimDrawingView, wallId: BimWallId, s: Double,
+        hidden: Set<String> = emptySet()
+    ): BimPoint2? {
+        val (from, to) = axis(document, wallId) ?: return null
+        val start = station(scene, view, from, hidden) ?: return null
+        val end = station(scene, view, to, hidden) ?: return null
+        val length = from.distanceTo(to)
+        if (length <= 0.0 || abs(end - start) < length * MIN_FACING) return null
+        val t = (s - start) / (end - start)
+        return BimPoint2(from.xMm + (to.xMm - from.xMm) * t, from.yMm + (to.yMm - from.yMm) * t)
+    }
+
+    /**
+     * El hueco [openingId] arrastrado [ds] en horizontal y [dz] en altura sobre el dibujo, en
+     * pasos de [STEP_MM]. Solo las ventanas cambian de alféizar (D4). No comprueba si cabe.
+     */
+    fun dragged(
+        document: BimDocument, scene: BimScene, view: BimDrawingView, openingId: BimOpeningId,
+        ds: Double, dz: Double, hidden: Set<String> = emptySet()
+    ): BimOpening? {
+        val opening = document.openings().firstOrNull { it.id == openingId } ?: return null
+        val (from, to) = axis(document, opening.hostWallId) ?: return null
+        val start = station(scene, view, from, hidden) ?: return null
+        val end = station(scene, view, to, hidden) ?: return null
+        val facing = (end - start) / from.distanceTo(to)
+        fun stepped(value: Double) = Math.round(value / STEP_MM) * STEP_MM
+        val along = if (abs(facing) < MIN_FACING) 0.0 else stepped(ds / facing)
+        val sill = (opening.sillHeightMm as? BimSillHeight.Defined)?.valueMm
+        val raise = if (opening.type == BimOpeningType.WINDOW && sill != null) {
+            maxOf(stepped(dz), -sill)
+        } else 0.0
+        return opening.copy(
+            offsetFromStartMm = opening.offsetFromStartMm + along,
+            sillHeightMm = if (raise != 0.0) BimSillHeight.Defined(sill!! + raise) else opening.sillHeightMm
+        )
+    }
+
+    private fun axis(document: BimDocument, wallId: BimWallId): Pair<BimPoint2, BimPoint2>? {
+        val wall = document.wall(wallId) ?: return null
+        val from = document.node(wall.startNodeId)?.position ?: return null
+        val to = document.node(wall.endNodeId)?.position ?: return null
+        return from to to
     }
 
     private fun contains(ring: List<BimPoint2>, p: BimPoint2): Boolean {

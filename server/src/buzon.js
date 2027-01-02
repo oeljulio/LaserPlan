@@ -40,6 +40,12 @@ export const TOOLS = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: 'revisar',
+    description: 'Avisos de obra del proyecto: peto y barandilla, umbral de azotea, apoyo de pilares y vigas, capas, pendientes y recintos sin cerrar. Usar después de modelar.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'modelar',
     description: `Modifica el modelo. El lote entra entero o no entra, y el usuario lo deshace con un solo «Deshacer».
 Antes: «estado» (da revision) y «listar». Medidas en mm; puntos [x, y]; los muros se dibujan por su eje.
@@ -62,7 +68,15 @@ cimentacion {zapataLadoMm?, zapataCantoMm?, riostraAnchoMm?, riostraAltoMm?, sol
 objeto {nivel, objeto (nombre de «tipos»), punto (centro), giroGrados?, anchoMm?, fondoMm?, altoMm?, elevacionMm?}
 mover_elemento {elemento, dxMm, dyMm}; girar_elemento {elemento, giroGrados}; borrar_elemento {elemento}
 cambiar_elemento {elemento, y solo las medidas propias de su clase: anchoMm, fondoMm, cantoMm, alturaMm, altoMm, elevacionMm, huellaMm, forma, pendientePorCiento, direccionGrados, aleroMm, petoMm, albardilla}
-No hay órdenes para desagües, barandillas, cerrajería, falsos techos ni alicatados.
+Desagües, cerrajería y acabados:
+desague {parte: sumidero|canalon|canaleta|bajante|rebosadero, nivel, punto, fin? (canalon y canaleta: donde desagua)}  (sumidero y canalon sobre cubierta; rebosadero junto al peto; bajante mejor sobre su sumidero)
+barandilla {nivel, inicio, fin, alturaMm?}  o pasamanos {escalera, lado: derecha|izquierda (mirando al subir), alturaMm?}
+cancela {nivel, inicio, fin, alturaMm?, hojas?}
+falso_techo {nivel, punto dentro de la estancia o contorno (exterior), alturaMm?}; alicatado {nivel, punto dentro de la estancia, alturaMm?}
+Ejes y plantas:
+ejes {separacionesNumeros:[mm,...], separacionesLetras:[mm,...], origen?, giroGrados?}  (sustituye los que haya); mover_eje {eje, distanciaMm, conElementos?}; borrar_eje {eje}; quitar_ejes {}
+borrar_nivel {nivel}  (borra la planta con todo: solo si el usuario lo pide)
+cambiar_elemento admite además: alturaMm en barandilla, cancela, falso techo y alicatado; hojas en cancela; diametroMm, anchoMm y profundidadMm en desagües.
 Una «ref» da nombre a lo creado para usarlo en órdenes posteriores del mismo lote.`,
     inputSchema: {
       type: 'object',
@@ -325,7 +339,7 @@ ${message ? `<p style="color:#b00020">${escape(message)}</p>` : ''}
         return reply({
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'LaserPlan', version: '0.4.1' },
+          serverInfo: { name: 'LaserPlan', version: '0.5.0' },
           instructions: 'Consulta y modela el proyecto BIM abierto en LaserPlan. Medidas en milímetros. Modifica solo lo que el usuario pida y comprueba el resultado con listar o ver.',
         });
       }

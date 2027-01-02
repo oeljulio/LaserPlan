@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.link
 
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimTiling
+import com.personal.laserplan.geometry.bim.BimCeiling
+import com.personal.laserplan.geometry.bim.BimGate
+import com.personal.laserplan.geometry.bim.BimRailing
 import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimBuildingCommands
 import com.personal.laserplan.geometry.bim.BimBuildingDefaults
@@ -65,7 +70,7 @@ internal fun BimLinkOrders.build(op: String, order: JSONObject): Boolean {
         "girar_elemento" -> turn(order)
         "cambiar_elemento" -> change(order)
         "borrar_elemento" -> delete(order)
-        else -> return false
+        else -> return extra(op, order)
     }
     return true
 }
@@ -92,7 +97,7 @@ private fun BimLinkOrders.slabOf(order: JSONObject): BimSlab {
         ?: throw IllegalArgumentException("No existe el forjado «$asked».")
 }
 
-private fun BimLinkOrders.contour(order: JSONObject): List<BimPoint2> {
+internal fun BimLinkOrders.contour(order: JSONObject): List<BimPoint2> {
     val array = requireNotNull(order.optJSONArray("contorno")) { "«contorno» debe ser una lista de puntos." }
     require(array.length() >= 3) { "El contorno necesita al menos 3 puntos." }
     return (0 until array.length()).map { point(JSONObject().put("p", array.get(it)), "p") }
@@ -382,6 +387,10 @@ private fun BimLinkOrders.change(order: JSONObject) {
         is BimRoof -> setOf("forma", "pendientePorCiento", "direccionGrados", "aleroMm", "petoMm", "albardilla")
         is BimSlabHole -> setOf("anchoMm", "fondoMm")
         is BimObject -> setOf("anchoMm", "fondoMm", "altoMm", "elevacionMm")
+        is BimRailing -> setOf("alturaMm")
+        is BimGate -> setOf("alturaMm", "hojas")
+        is BimCeiling, is BimTiling -> setOf("alturaMm")
+        is BimDrainage -> setOf("diametroMm", "anchoMm", "profundidadMm")
         else -> emptySet()
     }
     val asked = order.keys().asSequence().filter { it !in setOf("op", "elemento", "ref") }.toList()
@@ -424,6 +433,18 @@ private fun BimLinkOrders.change(order: JSONObject) {
         is BimObject -> element.copy(
             widthMm = value("anchoMm", element.widthMm), depthMm = value("fondoMm", element.depthMm),
             heightMm = value("altoMm", element.heightMm), elevationMm = value("elevacionMm", element.elevationMm)
+        )
+        is BimRailing -> element.copy(typeId = null, heightMm = value("alturaMm", element.heightMm))
+        is BimGate -> element.copy(
+            typeId = null, heightMm = value("alturaMm", element.heightMm),
+            leaves = optional(order, "hojas")?.toInt() ?: element.leaves,
+            firstLeafMm = if (order.has("hojas")) null else element.firstLeafMm
+        )
+        is BimCeiling -> element.copy(heightMm = optional(order, "alturaMm") ?: element.heightMm)
+        is BimTiling -> element.copy(heightMm = value("alturaMm", element.heightMm))
+        is BimDrainage -> element.copy(
+            diameterMm = value("diametroMm", element.diameterMm), widthMm = value("anchoMm", element.widthMm),
+            depthMm = value("profundidadMm", element.depthMm)
         )
         else -> element
     }

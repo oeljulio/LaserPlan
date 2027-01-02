@@ -83,6 +83,31 @@ class BimElevationTest {
     }
 
     @Test
+    fun aWindowIsDraggedAlongItsWallAndUpAndDown() {
+        val (document, front, window) = withWindow()
+        val scene = BimSceneBuilder.build(document)
+        val wall = document.walls().first { it.id.value == front.single() }
+        val old = document.openings().single()
+        val moved = BimElevationBuilder.dragged(
+            document, scene, elevationView(), BimOpeningId(window), 503.0, 196.0
+        )!!
+        // El muro de delante puede ir en un sentido u otro: a la derecha en el dibujo es lo mismo.
+        val forward = document.node(wall.endNodeId)!!.position.xMm > document.node(wall.startNodeId)!!.position.xMm
+        assertEquals(old.offsetFromStartMm + if (forward) 500.0 else -500.0, moved.offsetFromStartMm, 0.001)
+        assertEquals(BimSillHeight.Defined(1100.0), moved.sillHeightMm)
+        // No baja por debajo del suelo.
+        val floor = BimElevationBuilder.dragged(
+            document, scene, elevationView(), BimOpeningId(window), 0.0, -5000.0
+        )!!
+        assertEquals(BimSillHeight.Defined(0.0), floor.sillHeightMm)
+        // Lo que se toca en el dibujo vuelve al eje del muro.
+        val point = BimElevationBuilder.onWall(document, scene, elevationView(), wall.id, 1100.0)!!
+        assertEquals(1000.0, point.xMm, 1.0)
+        // De canto no se puede situar.
+        assertEquals(null, BimElevationBuilder.onWall(document, scene, elevationView(90.0), wall.id, 100.0))
+    }
+
+    @Test
     fun anElevationShowsTheWholeFrontAndCutsNothing() {
         val drawing = BimElevationBuilder.elevation(BimSceneBuilder.build(house()), 0.0)
         assertTrue(drawing.cut.isEmpty())

@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimOpening
+import com.personal.laserplan.geometry.bim.BimOpeningPlacement
+
 /** Alzado o sección abierto en la pantalla principal; [before] es lo que se ocultaba antes. */
 data class BimOpenVertical(
     val viewId: String,
@@ -25,4 +28,13 @@ fun BimEditorViewModel.closeVertical() {
     vertical = null
     selectWall(null)
     state = state.copy(visibility = open.before, message = "Sin selección.")
+}
+
+/** Guarda el hueco movido con el dedo en un alzado; si no cabe, no cambia y se dice por qué. */
+fun BimEditorViewModel.moveOpeningTo(changed: BimOpening) {
+    val old = state.document.openings().firstOrNull { it.id == changed.id } ?: return
+    if (old == changed || state.storageError != null || state.migrationRequired) return
+    runStyleEdit("Hueco movido. Pulsa Deshacer para volver.") {
+        BimOpeningPlacement.put(state.document, changed)
+    }
 }

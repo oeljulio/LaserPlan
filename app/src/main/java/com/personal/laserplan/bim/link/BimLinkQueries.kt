@@ -1,5 +1,11 @@
 package com.personal.laserplan.bim.link
 
+import com.personal.laserplan.geometry.bim.BimGridCommands
+import com.personal.laserplan.geometry.bim.BimSiteReview
+import com.personal.laserplan.geometry.bim.BimTiling
+import com.personal.laserplan.geometry.bim.BimCeiling
+import com.personal.laserplan.geometry.bim.BimGate
+import com.personal.laserplan.geometry.bim.BimRailing
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -74,6 +80,7 @@ object BimLinkQueries {
     fun answer(project: BimLinkProject, tool: String, args: JSONObject): JSONObject = try {
         when (tool) {
             "estado" -> text(state(project).put("puedeModificar", BimLink.canModify))
+            "revisar" -> text(review(project.document))
             "tipos" -> text(types(project.document))
             "listar" -> text(list(project, level(project.document, args), args.optString("que", "todo")))
             "ver" -> view(project, args)
@@ -121,6 +128,9 @@ object BimLinkQueries {
             .put("proyecto", project.name)
             .put("revision", document.revision)
             .put("unidades", "mm")
+            .put("ejes", array(BimGridCommands.lines(document)) {
+                JSONObject().put("nombre", it.label).put("inicio", point(it.start)).put("fin", point(it.end))
+            })
             .put("niveles", array(document.levels().sortedBy { it.elevationMm }) { level ->
                 JSONObject()
                     .put("id", level.id.value)
@@ -288,7 +298,22 @@ object BimLinkQueries {
                     .put("giroGrados", element.rotationDeg)
                 is BimDrainage -> item.put("clase", element.part.label.lowercase())
                     .put("diametroMm", mm(element.diameterMm))
+                    .put("anchoMm", mm(element.widthMm))
+                    .put("profundidadMm", mm(element.depthMm))
+                    .put("fin", point(element.end))
                     .put("longitudMm", mm(element.lengthMm))
+                is BimRailing -> item.put("clase", if (element.stairId == null) "barandilla" else "pasamanos")
+                    .put("fin", point(element.end))
+                    .put("alturaMm", mm(element.heightMm))
+                    .put("escalera", element.stairId?.value ?: JSONObject.NULL)
+                is BimGate -> item.put("clase", "cancela")
+                    .put("fin", point(element.end))
+                    .put("alturaMm", mm(element.heightMm))
+                    .put("hojas", element.leaves)
+                is BimCeiling -> item.put("clase", "falso techo")
+                    .put("alturaMm", element.heightMm?.let(::mm) ?: "inclinado")
+                    .put("exterior", element.outline.isNotEmpty())
+                is BimTiling -> item.put("clase", "alicatado").put("alturaMm", mm(element.heightMm))
                 else -> item.put("clase", "otro")
             }
         })
@@ -301,6 +326,39 @@ object BimLinkQueries {
             )
         }
         return out
+    }
+
+    /** Los avisos de «Revisar obra» y los recintos que no están cerrados. */
+    private fun review(document: BimDocument): JSONObject {
+        fun name(id: BimLevelId) = document.level(id)?.name.orEmpty()
+        val issues = JSONArray()
+        BimSiteReview.issues(document).forEach {
+            issues.put(
+                JSONObject().put("nivel", name(it.levelId)).put("aviso", it.message)
+                    .put("id", it.elementId?.value ?: it.openingId?.value ?: it.slabId?.value ?: JSONObject.NULL)
+            )
+        }
+        document.levels().forEach { level ->
+            val projected = projection(document, level) ?: run {
+                issues.put(JSONObject().put("nivel", level.name).put("aviso", "La planta no se puede calcular."))
+                return@forEach
+            }
+            val faces = BimRoomGeometry.faces(
+                projected.wallRegions,
+                document.draftingItems().filterIsInstance<BimRoomSeparator>().filter { it.levelId == level.id }
+            )
+            BimRoomReport.rows(document, level.id, faces).filter { it.areaMm2 == null }.forEach {
+                issues.put(
+                    JSONObject().put("nivel", level.name).put("id", it.room.id.value)
+                        .put("aviso", "Recinto «" + it.room.name + "» sin cerrar.")
+                )
+            }
+        }
+        return JSONObject().put("revision", document.revision).put("avisos", issues).put(
+            "comprueba",
+            "Peto y barandilla, umbral de azotea, apoyo de pilares y vigas, capas, pendientes y recintos " +
+                "abiertos. No sustituye al proyecto."
+        )
     }
 
     private fun projection(document: BimDocument, level: BimLevel): BimPlanProjection? =

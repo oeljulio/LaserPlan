@@ -63,6 +63,56 @@ class BimLinkOrdersTest {
                 .put("punto", JSONArray().put(2000).put(1500))
         )
 
+    private fun at(x: Int, y: Int) = JSONArray().put(x).put(y)
+
+    private fun order(op: String, level: String) = JSONObject().put("op", op).put("nivel", level)
+
+    private fun applied(document: BimDocument, orders: JSONArray) =
+        BimCommandProcessor.execute(document, BimLinkOrders.plan(document, orders).command).document
+
+    @Test
+    fun acabadosCerrajeriaDesaguesYEjesSeCreanDesdeElChat() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().name
+        val orders = room(level)
+        for (i in 0..3) orders.getJSONObject(i).put("nivel", level)
+        val house = applied(empty, orders)
+        val done = applied(
+            house,
+            JSONArray()
+                .put(order("falso_techo", level).put("punto", at(2000, 1500)))
+                .put(order("alicatado", level).put("punto", at(2000, 1500)).put("alturaMm", 2100))
+                .put(order("barandilla", level).put("inicio", at(0, 5000)).put("fin", at(3000, 5000)))
+                .put(order("cancela", level).put("inicio", at(0, 6000)).put("fin", at(3000, 6000)))
+                .put(
+                    order("cubierta", level).put("punto", at(2000, 1500)).put("forma", "plana").put("petoMm", 500)
+                )
+                .put(order("desague", level).put("parte", "sumidero").put("punto", at(2000, 1500)))
+                .put(order("desague", level).put("parte", "bajante").put("punto", at(2000, 1500)))
+                .put(
+                    JSONObject().put("op", "ejes").put("separacionesNumeros", JSONArray().put(4000))
+                        .put("separacionesLetras", JSONArray().put(3000))
+                )
+        )
+        val kinds = done.elements().map { it.javaClass.simpleName }.toSet()
+        listOf("BimCeiling", "BimTiling", "BimRailing", "BimGate", "BimDrainage").forEach {
+            assertTrue(it, it in kinds)
+        }
+        assertEquals(2, done.elements().count { it is com.personal.laserplan.geometry.bim.BimDrainage })
+        assertEquals(4, com.personal.laserplan.geometry.bim.BimGridCommands.lines(done).size)
+        // Una estancia no se alicata dos veces.
+        assertThrows(IllegalArgumentException::class.java) {
+            BimLinkOrders.plan(done, JSONArray().put(order("alicatado", level).put("punto", at(1000, 1000))))
+        }
+        val project = BimLinkProject("Prueba", done, 1200.0)
+        val review = BimLinkQueries.answer(project, "revisar", JSONObject())
+        assertTrue(review.toString().contains("comprueba"))
+        val listed = BimLinkQueries.answer(project, "listar", JSONObject().put("nivel", level)).toString()
+        listOf("falso techo", "alicatado", "barandilla", "cancela", "sumidero", "bajante").forEach {
+            assertTrue(it, listed.contains(it))
+        }
+    }
+
     @Test
     fun unLoteCreaMurosUnidosHuecosYRecinto() {
         val empty = BimDocument.empty()

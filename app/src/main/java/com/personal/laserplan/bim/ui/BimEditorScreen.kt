@@ -349,6 +349,8 @@ fun BimEditorScreen(
     }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     state.objectDraft?.let { BimObjectEditor(state, it, viewModel) }
+    var editingLevels by remember { mutableStateOf(false) }
+    if (editingLevels) BimLevelDialog(state, viewModel) { editingLevels = false }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
 
@@ -1163,10 +1165,46 @@ fun BimEditorScreen(
                         return@Column
                     }
                     if (vertical != null) {
+                        if (state.activeTool == BimEditorTool.OPENING) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Toca un muro donde va el hueco.",
+                                    modifier = Modifier.weight(1f).padding(8.dp),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Button(
+                                    onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                                    modifier = Modifier.testTag("vertical-done")
+                                ) { Text("Listo") }
+                            }
+                            BimOpeningOptions(state, viewModel)
+                            return@Column
+                        }
                         Text(
-                            "Toca un elemento para verlo o cambiarlo. Dos dedos mueven y acercan.",
+                            "Toca un elemento para cambiarlo; arrastra una puerta o ventana ya elegida.",
                             modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                Triple("Puerta", BimOpeningType.DOOR, "vertical-door"),
+                                Triple("Ventana", BimOpeningType.WINDOW, "vertical-window"),
+                                Triple("Paso", BimOpeningType.PASSAGE, "vertical-passage")
+                            ).forEach { (label, type, tag) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.setOpeningType(type)
+                                        viewModel.setTool(BimEditorTool.OPENING)
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag),
+                                    contentPadding = PaddingValues(horizontal = 2.dp)
+                                ) { Text(label, maxLines = 1) }
+                            }
+                            OutlinedButton(
+                                onClick = { editingLevels = true },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("vertical-levels"),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
+                            ) { Text("Niveles", maxLines = 1) }
+                        }
                         return@Column
                     }
                     if (view3d && state.activeTool == BimEditorTool.OPENING) {

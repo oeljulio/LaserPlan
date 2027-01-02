@@ -708,6 +708,11 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("vertical-canvas").assertIsDisplayed()
         composeRule.onNodeWithText("Vista: Alzado frontal ▾").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Deshacer").assertExists()
+        composeRule.onNodeWithTag("vertical-window").performClick()
+        composeRule.runOnIdle { assertEquals(BimEditorTool.OPENING, editor().state.activeTool) }
+        composeRule.onNodeWithTag("vertical-done").performClick()
+        composeRule.onNodeWithTag("vertical-levels").performClick()
+        composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.onNodeWithTag("view-current").performClick()
         composeRule.onNodeWithTag("menu-roofs").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(null, editor().vertical) }
