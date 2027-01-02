@@ -526,7 +526,7 @@ dirección de Cloudflare del servidor (188.114.96.5) caducaba; coincide con los 
 los partidos de LaLiga. Si conviene otro alojamiento está en estudio, sin decidir.
 
 Puente (2027-01-02, aprobado): `puente/` en Google Cloud Run, proyecto `laserplan`. La app lo usa solo si el
-buzón no responde y vuelve al directo cada diez minutos. Pendiente: que el usuario ejecute
-`puente/permiso-google.sh`, publicarlo y probarlo durante un bloqueo.
+buzón no responde y vuelve al directo cada diez minutos. Publicado el 2027-01-02 (`870f6f2`, permiso dado por
+el usuario; responde 401 sin clave y 404 fuera de `/app`). Pendiente de probar con la app durante un bloqueo.
 
 Pendiente: entrega 3 (cotas, niveles y textos, con ampliación del formato y órdenes del MCP).
