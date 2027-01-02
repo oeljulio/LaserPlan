@@ -45,6 +45,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
@@ -951,4 +952,46 @@ class BimEditorScreenTest {
             assertEquals(own.id, viewModel.state.objectId)
         }
     }
+
+    @Test
+    fun anOutlinedHollowWithAFormulaCanBeMadeByTouch() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.OBJECT)
+        }
+        composeRule.onNodeWithTag("object-category-FURNITURE").performClick()
+        composeRule.onNodeWithTag("object-cat:silla").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-edit").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-add-box").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-shape-PROFILE").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-profile").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("object-point-smooth").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-void").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-a-x-fx").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-formula").performTextReplacement("ancho / 4")
+        composeRule.onNodeWithTag("object-formula-accept").performClick()
+        composeRule.onNodeWithTag("object-save").performClick()
+        composeRule.runOnIdle {
+            val part = viewModel.state.document.objectDefinitions().single().parts.last()
+            assertEquals("ancho / 4", part.x.aFormula)
+            assertEquals(true, part.void)
+            assertEquals(true, part.profile.first().smooth)
+        }
+    }
+
+    @Test
+    fun anObjectCanBeChosenFromTheThreeDimensionalView() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        }
+        composeRule.onNodeWithTag("bim-view-3d").performClick()
+        composeRule.onNodeWithTag("bim-3d-object").performClick()
+        composeRule.onNodeWithTag("object-category-FURNITURE").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(BimEditorTool.OBJECT, viewModel.state.activeTool) }
+        composeRule.onNodeWithTag("bim-3d-done").performClick()
+        composeRule.runOnIdle { assertEquals(BimEditorTool.SELECT, viewModel.state.activeTool) }
+    }
 }
+
