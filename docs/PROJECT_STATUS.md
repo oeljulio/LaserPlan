@@ -468,3 +468,18 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva.
 ## Formatos
 
 Ver `FORMATOS.md`.
+
+### Revisión de la casita en todas las vistas (2027-01-02)
+
+Corregido en `a76b286` (CI #751 correcto, firma verificada; servidor 0.4.1; sin probar en el móvil):
+
+- La cubierta creada desde el chat con peto no llevaba albardilla.
+- Las listas enviadas como texto se rechazaban o se ignoraban (`desde`, `hasta`, `ocultar`, `centro`).
+- Los rótulos salían cortados en las imágenes de vistas.
+
+Observado y sin corregir:
+
+- La sección no muestra cortadas las capas de la cubierta sobre el hormigón (causa por confirmar).
+- Los alzados dibujan puerta y ventanas sin marcos ni hojas en la imagen generada.
+- Rótulos de estructura y cimentación montados sobre las líneas.
+- En la casita de prueba no hay solado y los frentes de pilares y vigas quedan sin forrar.
