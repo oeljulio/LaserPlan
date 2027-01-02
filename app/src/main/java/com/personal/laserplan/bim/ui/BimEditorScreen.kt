@@ -26,6 +26,7 @@ import com.personal.laserplan.bim.presentation.openDrawingView
 import com.personal.laserplan.bim.presentation.openView
 import com.personal.laserplan.bim.presentation.changeView
 import com.personal.laserplan.bim.presentation.closeView
+import com.personal.laserplan.bim.presentation.closeVertical
 import com.personal.laserplan.bim.presentation.hiddenIds
 import kotlin.math.abs
 import com.personal.laserplan.bim.presentation.BimWallHandle
@@ -192,7 +193,7 @@ fun BimEditorRoute(
     } else {
         BimEditorScreen(
             viewModel, projectBar,
-            onSheets = { viewModel.closeView(); sheetsOpen = true },
+            onSheets = { viewModel.closeVertical(); viewModel.closeView(); sheetsOpen = true },
             onSheet = { sheetId = it; sheetsOpen = true }
         ) { planOpen = true }
     }
@@ -244,12 +245,14 @@ fun BimEditorScreen(
         if (planCut == BimPlanCut.FOUNDATION && state.activeLevelId != lowestLevel?.id) planCut = BimPlanCut.LEVEL
     }
     val general3d = {
+        viewModel.closeVertical()
         viewModel.closeView()
         viewModel.closeSpatialView()
         view3d = true
     }
     /** Pasa a una planta de trabajo desde cualquier vista. */
     val choosePlant: (BimPlanCut, BimLevelId?) -> Unit = { which, level ->
+        viewModel.closeVertical()
         viewModel.closeView()
         viewModel.closeSpatialView()
         view3d = false
@@ -259,6 +262,9 @@ fun BimEditorScreen(
     var pickingView by remember { mutableStateOf(false) }
     if (pickingView) BimViewsDialog(viewModel, planCut, choosePlant, general3d, null) { pickingView = false }
     var split by rememberSaveable { mutableStateOf(false) }
+    // Alzado o sección en pantalla; si su vista se borra, se vuelve a la planta.
+    val vertical = viewModel.vertical?.let { viewModel.sheets.view(it.viewId) }
+    var verticalFit by remember { mutableStateOf(0) }
     // Rango «Desde, Corte, Hasta» de la planta que se ve.
     val rangeTarget = state.rangeTarget(
         when (planCut) {
@@ -303,6 +309,8 @@ fun BimEditorScreen(
     // Declarado antes que los demás: Atrás deja primero la herramienta y después la vista.
     BackHandler(enabled = state.openView != null) { viewModel.closeView() }
     LaunchedEffect(state.openView != null) { if (state.openView != null) { view3d = false; split = false } }
+    LaunchedEffect(vertical?.id) { if (vertical != null) { view3d = false; split = false } }
+    BackHandler(enabled = vertical != null && state.activeTool == BimEditorTool.SELECT) { viewModel.closeVertical() }
     BackHandler(enabled = state.activeTool != BimEditorTool.SELECT) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
         else viewModel.setTool(BimEditorTool.SELECT)
@@ -395,19 +403,20 @@ fun BimEditorScreen(
         Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val openView = viewModel.openDrawingView()
+            val titled = openView ?: vertical
             Box(Modifier.weight(1f)) {
-                if (openView == null) projectBar(
+                if (titled == null) projectBar(
                     if (planCut == BimPlanCut.LEVEL) state.document.level(state.activeLevelId)?.name else planCut.title
                 ) { close, options ->
                     BimViewsDialog(viewModel, planCut, choosePlant, general3d, options, close)
                 }
                 else Text(
-                    "Vista: ${openView.name} ▾",
+                    "Vista: ${titled.name} ▾",
                     Modifier.testTag("view-current").clickable { pickingView = true }.padding(vertical = 12.dp),
                     style = MaterialTheme.typography.titleSmall, maxLines = 1
                 )
             }
-            if (openView == null) IconButton(
+            if (titled == null) IconButton(
                 onClick = {
                     viewModel.keepSelectionForViewChange()
                     if (view3d) viewModel.closeSpatialView()
@@ -433,13 +442,16 @@ fun BimEditorScreen(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text("Ajustar a la pantalla") },
-                        onClick = { menuOpen = false; if (view3d) camera3d = null else fit() }
+                        onClick = {
+                            menuOpen = false
+                            if (vertical != null) verticalFit++ else if (view3d) camera3d = null else fit()
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text("Visibilidad") },
                         onClick = { menuOpen = false; visibilityOpen = true }
                     )
-                    if (openView == null) DropdownMenuItem(
+                    if (titled == null) DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
                         onClick = { menuOpen = false; viewModel.closeSpatialView(); split = !split; view3d = false }
                     )
@@ -499,7 +511,7 @@ fun BimEditorScreen(
             // Espera a que la ficha se mida: dos fotogramas.
             repeat(2) { withFrameNanos {} }
             val current = latestState.value
-            if (view3d || current.activeTool != BimEditorTool.SELECT || current.wallDrag != null) return@LaunchedEffect
+            if (view3d || viewModel.vertical != null || current.activeTool != BimEditorTool.SELECT || current.wallDrag != null) return@LaunchedEffect
             val point = selectionPoint(current) ?: return@LaunchedEffect
             val width = canvasSize.width.toDouble()
             val height = canvasSize.height.toDouble()
@@ -546,13 +558,15 @@ fun BimEditorScreen(
             }
             viewModel.collapseSelection()
         }
-        if (split && !view3d) {
+        if (split && !view3d && vertical == null) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
                 Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d, { moving3d = it })
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-            if (view3d) {
+            if (vertical != null) {
+                BimVerticalPane(viewModel, vertical.id, verticalFit, overlayHeight, pick3d, onSheet)
+            } else if (view3d) {
                 Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d, { moving3d = it }, creating = true)
                 if (!moving3d && placing3d) BimNotice(
                     state, Modifier.align(Alignment.BottomCenter)
@@ -1042,7 +1056,7 @@ fun BimEditorScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                if (aimFinger == null && dragFinger == null) BimMoveChip(viewModel)
+                if (aimFinger == null && dragFinger == null && vertical == null) BimMoveChip(viewModel)
                 BimNotice(state, Modifier)
             }
             // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
@@ -1085,24 +1099,26 @@ fun BimEditorScreen(
                         return@Column
                     }
                     // Al primer toque, nombre y acciones; las propiedades se abren aparte.
-                    val selecting = view3d && !details3d || !view3d && state.activeTool == BimEditorTool.SELECT
+                    // Sin planta debajo, la ficha se abre como en 3D.
+                    val upright = view3d || vertical != null
+                    val selecting = upright && !details3d || !upright && state.activeTool == BimEditorTool.SELECT
                     val unopened = selecting && when {
-                        view3d -> true
+                        upright -> true
                         state.selectedOpeningId != null -> state.selectedOpeningId.value != state.detailsId
                         state.selectedElementId != null -> state.selectedElementId.value != state.detailsId
                         state.selectedSlabId != null -> state.selectedSlabId.value != state.detailsId
                         else -> state.selectedWallId != null && !state.propertiesOpen
                     }
-                    val foundation = state.selectedFoundation?.takeIf { !view3d || unopened }
+                    val foundation = state.selectedFoundation?.takeIf { !upright || unopened }
                     val hasCard = unopened && (state.selectedOpeningId != null || state.selectedWallId != null ||
                         state.selectedSlabId != null || state.selectedElementId != null) || foundation != null ||
                         // Eligiendo varios no queda nada seleccionado, pero su ficha sigue.
                         selecting && state.group != null
                     if (hasCard) {
-                        BimSelectionCard(state, viewModel, canGroup = !view3d) {
+                        BimSelectionCard(state, viewModel, canGroup = !upright) {
                             when {
                                 state.selectedFoundation != null -> editingFoundation = true
-                                view3d -> {
+                                upright -> {
                                     details3d = true
                                     viewModel.openSelectionDetails()
                                 }
@@ -1120,7 +1136,7 @@ fun BimEditorScreen(
                         return@Column
                     }
                     val opening = state.selectedOpeningId
-                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (view3d || it.value == state.detailsId) }
+                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (upright || it.value == state.detailsId) }
                         ?.let(state.document::opening)
                     if (opening != null) {
                         BimOpeningProperties(state, opening, viewModel)
@@ -1133,17 +1149,24 @@ fun BimEditorScreen(
                         return@Column
                     }
                     val element = state.selectedElementId
-                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (view3d || it.value == state.detailsId) }
+                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (upright || it.value == state.detailsId) }
                         ?.let(state.document::element)
                     if (element != null) {
                         BimElementProperties(state.document, element, viewModel)
                         return@Column
                     }
                     val slab = state.selectedSlabId
-                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (view3d || it.value == state.detailsId) }
+                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (upright || it.value == state.detailsId) }
                         ?.let(state.document::slab)
                     if (slab != null) {
                         BimSlabProperties(state.document, slab, viewModel)
+                        return@Column
+                    }
+                    if (vertical != null) {
+                        Text(
+                            "Toca un elemento para verlo o cambiarlo. Dos dedos mueven y acercan.",
+                            modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium
+                        )
                         return@Column
                     }
                     if (view3d && state.activeTool == BimEditorTool.OPENING) {

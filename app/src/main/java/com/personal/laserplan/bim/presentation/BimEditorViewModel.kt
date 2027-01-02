@@ -495,6 +495,10 @@ class BimEditorViewModel(
         ?: BimLevelId("unavailable")
 
     /** Estado observado directamente por Compose. */
+    /** Alzado o sección en pantalla; nulo si no hay ninguno. */
+    var vertical by mutableStateOf<BimOpenVertical?>(null)
+        internal set
+
     var state by mutableStateOf(
         BimEditorUiState(
             document = initialDocument,

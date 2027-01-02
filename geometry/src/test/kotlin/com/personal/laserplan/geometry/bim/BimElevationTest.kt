@@ -25,6 +25,63 @@ class BimElevationTest {
     private fun xs(pieces: List<BimElevationPiece>) = pieces.flatMap { it.rings.first() }.map { it.xMm }
     private fun ys(pieces: List<BimElevationPiece>) = pieces.flatMap { it.rings.first() }.map { it.yMm }
 
+    private fun elevationView(degrees: Double = 0.0) = BimDrawingView(
+        "a", "Alzado", BimViewKind.ELEVATION, house().levels().single().id.value, 100, rotationDegrees = degrees
+    )
+
+    /** La casa con una ventana en el muro de delante, y la identidad de sus muros y su ventana. */
+    private fun withWindow(): Triple<BimDocument, List<String>, String> {
+        val plain = house()
+        val front = plain.walls().first { wall ->
+            plain.node(wall.startNodeId)!!.position.yMm == 0.0 && plain.node(wall.endNodeId)!!.position.yMm == 0.0
+        }
+        val window = BimOpening(
+            BimOpeningId("ventana"), front.id, BimOpeningType.WINDOW, 2000.0, 1200.0,
+            BimSillHeight.Defined(900.0), 1200.0
+        )
+        return Triple(plain.run(BimCommand.PutOpening(window)), listOf(front.id.value), window.id.value)
+    }
+
+    @Test
+    fun aTouchOnAnElevationChoosesTheWallOrTheOpening() {
+        val (document, front, window) = withWindow()
+        val scene = BimSceneBuilder.build(document)
+        val view = elevationView()
+        // El dibujo empieza en la cara exterior izquierda: x = −100.
+        assertEquals(window, BimElevationBuilder.pick(scene, view, 2600.0, 1500.0))
+        assertEquals(front.single(), BimElevationBuilder.pick(scene, view, 5500.0, 1500.0))
+        assertEquals(front.single(), BimElevationBuilder.pick(scene, view, 2600.0, 400.0))
+        assertEquals(null, BimElevationBuilder.pick(scene, view, 2600.0, 3000.0))
+        // Oculto el muro de delante se toca el del fondo.
+        val behind = BimElevationBuilder.pick(scene, view, 5500.0, 1500.0, setOf(front.single(), window))
+        assertTrue(behind != null && behind != front.single())
+    }
+
+    @Test
+    fun aTouchOnASectionPrefersWhatIsCut() {
+        val (document, front, _) = withWindow()
+        val scene = BimSceneBuilder.build(document)
+        val view = elevationView().copy(
+            kind = BimViewKind.SECTION,
+            section = BimSectionLine(BimPoint2(5000.0, -1000.0), BimPoint2(5000.0, 5000.0))
+        )
+        // A 1 m del inicio de la línea está el muro de delante, cortado.
+        assertEquals(front.single(), BimElevationBuilder.pick(scene, view, 1000.0, 1500.0))
+        assertEquals(null, BimElevationBuilder.pick(scene, view, -500.0, 1500.0))
+    }
+
+    @Test
+    fun theChosenElementIsOutlinedWhereItIsDrawn() {
+        val (document, _, window) = withWindow()
+        val scene = BimSceneBuilder.build(document)
+        val rings = BimElevationBuilder.outline(scene, elevationView(), setOf(window))
+        val points = rings.flatten()
+        assertEquals(1200.0, points.maxOf { it.xMm } - points.minOf { it.xMm }, 1.0)
+        assertEquals(900.0, points.minOf { it.yMm }, 1.0)
+        assertEquals(2100.0, points.maxOf { it.yMm }, 1.0)
+        assertTrue(BimElevationBuilder.outline(scene, elevationView(), emptySet()).isEmpty())
+    }
+
     @Test
     fun anElevationShowsTheWholeFrontAndCutsNothing() {
         val drawing = BimElevationBuilder.elevation(BimSceneBuilder.build(house()), 0.0)

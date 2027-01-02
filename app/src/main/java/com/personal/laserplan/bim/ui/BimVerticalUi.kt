@@ -1,5 +1,22 @@
 package com.personal.laserplan.bim.ui
 
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.max
+import com.personal.laserplan.geometry.bim.BimWallRuns
+import com.personal.laserplan.geometry.bim.BimScene
+import com.personal.laserplan.geometry.bim.BimSceneBuilder
+import com.personal.laserplan.geometry.bim.BimElevationBuilder
+import com.personal.laserplan.bim.presentation.showAll
+import com.personal.laserplan.bim.presentation.closeVertical
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -62,6 +79,8 @@ import kotlinx.coroutines.withContext
 
 /** Escala a la que se genera la planta del cuadro de sección. */
 private const val VIEW_SCALE = 100
+/** Margen de un toque que no cae justo sobre un elemento. */
+private const val FINGER_PX = 24.0
 private val SECTION_INK = Color(0xFF7A2E0E)
 
 @Composable
@@ -71,32 +90,128 @@ private fun FullScreen(onClose: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Sección o alzado a pantalla completa: se mueve y amplía con los dedos. */
+/**
+ * Alzado o sección en la pantalla principal. Un toque elige el elemento; dos dedos amplían
+ * y mueven. [bottomPx] es lo que tapa la ficha al encuadrar y [fitRequest] vuelve a encuadrar.
+ */
 @Composable
-internal fun BimVerticalViewDialog(viewModel: BimEditorViewModel, viewId: String, onClose: () -> Unit) {
+internal fun BimVerticalPane(
+    viewModel: BimEditorViewModel, viewId: String, fitRequest: Int, bottomPx: Int,
+    onPick: (String?) -> Unit, onSheet: (String) -> Unit, modifier: Modifier = Modifier
+) {
     val state = viewModel.state
     val set = viewModel.sheets
     val view = set.view(viewId) ?: return
     var editing by remember { mutableStateOf(false) }
-    var content by remember { mutableStateOf<BimViewContent?>(null) }
+    var drawn by remember(viewId) { mutableStateOf<Pair<BimViewContent, BimScene>?>(null) }
     LaunchedEffect(view, state.document.revision) {
-        content = withContext(Dispatchers.Default) {
-            viewModel.contentOf(state.document, state.generalCutHeightMm, view, set.ownedIds)
+        drawn = withContext(Dispatchers.Default) {
+            viewModel.contentOf(state.document, state.generalCutHeightMm, view, set.ownedIds) to
+                BimSceneBuilder.build(state.document)
         }
     }
-    var zoom by remember { mutableStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
-    FullScreen(onClose) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("← Volver") }
-                Text(view.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (view.kind == BimViewKind.SECTION) TextButton(onClick = { editing = true }) { Text("Línea") }
+    val selected = selectedInView(state)
+    var outline by remember(viewId) { mutableStateOf<List<List<BimPoint2>>>(emptyList()) }
+    LaunchedEffect(selected, drawn) {
+        val scene = drawn?.second
+        outline = if (scene == null) emptyList() else withContext(Dispatchers.Default) {
+            BimElevationBuilder.outline(scene, view, selected, view.hidden(state.document))
+        }
+    }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    // Píxeles por mm de modelo y punto del dibujo en el centro: al editar no salta el encuadre.
+    var camera by remember(viewId, fitRequest) { mutableStateOf<Pair<Double, BimPoint2>?>(null) }
+    val content = drawn?.first
+    if (camera == null && content != null && size.width > 0 && size.height > 0) {
+        val height = max(size.height - bottomPx, size.height / 2)
+        val unit = min(size.width / content.widthMm, height / content.heightMm)
+        val below = (size.height - height) / 2.0 / unit
+        camera = unit / view.scale to BimPoint2(
+            content.origin.xMm + content.widthMm * view.scale / 2,
+            content.origin.yMm - (content.heightMm / 2 + below) * view.scale
+        )
+    }
+    val tap by rememberUpdatedState { at: Offset ->
+        val current = camera
+        val scene = drawn?.second
+        if (current != null && scene != null) {
+            val (scale, centre) = current
+            val s = centre.xMm + (at.x - size.width / 2.0) / scale
+            val z = centre.yMm - (at.y - size.height / 2.0) / scale
+            val hidden = view.hidden(state.document)
+            // Con el dedo no se atina a lo estrecho: si no hay nada justo ahí, se busca alrededor.
+            val near = listOf(0.0 to 0.0) + (1..8).map {
+                val angle = Math.PI * it / 4.0
+                FINGER_PX * cos(angle) to FINGER_PX * sin(angle)
             }
+            onPick(
+                near.firstNotNullOfOrNull { (dx, dy) ->
+                    BimElevationBuilder.pick(scene, view, s + dx / scale, z + dy / scale, hidden)
+                }
+            )
+        }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    Box(modifier.fillMaxSize().background(Color.White)) {
+        Canvas(
+            Modifier.fillMaxSize().clipToBounds()
+                .testTag("vertical-canvas")
+                .onSizeChanged { size = it }
+                .pointerInput(viewId) { detectTapGestures { tap(it) } }
+                .pointerInput(viewId) {
+                    detectTransformGestures { centroid, drag, factor, _ ->
+                        val (scale, centre) = camera ?: return@detectTransformGestures
+                        val next = (scale * factor).coerceIn(0.005, 5.0)
+                        val dx = centroid.x - this.size.width / 2.0
+                        val dy = centroid.y - this.size.height / 2.0
+                        // El punto entre los dedos se queda en su sitio.
+                        camera = next to BimPoint2(
+                            centre.xMm + dx / scale - (dx + drag.x) / next,
+                            centre.yMm - dy / scale + (dy + drag.y) / next
+                        )
+                    }
+                }
+        ) {
+            val (scale, centre) = camera ?: return@Canvas
+            val shown = content ?: return@Canvas
+            val unit = (scale * view.scale).toFloat()
+            val page = BimPlanSheet(
+                shown.widthMm, shown.heightMm,
+                BimPoint2(0.0, 0.0) to BimPoint2(shown.widthMm, shown.heightMm),
+                shown.items, emptyList(), true, emptyList()
+            )
+            fun screen(p: BimPoint2) = Offset(
+                (this.size.width / 2f + (p.xMm - centre.xMm) * scale).toFloat(),
+                (this.size.height / 2f - (p.yMm - centre.yMm) * scale).toFloat()
+            )
+            drawIntoCanvas {
+                val canvas = it.nativeCanvas
+                val corner = screen(shown.origin)
+                canvas.save()
+                canvas.translate(corner.x, corner.y)
+                BimSheetRenderer.draw(canvas, page, unit, 1f)
+                canvas.restore()
+            }
+            outline.forEach { ring ->
+                val path = Path()
+                ring.forEachIndexed { index, point ->
+                    val at = screen(point)
+                    if (index == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
+                }
+                path.close()
+                drawPath(path, accent.copy(alpha = 0.18f))
+                drawPath(path, accent, style = Stroke(width = 2.dp.toPx()))
+            }
+        }
+        Column(Modifier.align(Alignment.TopStart).padding(6.dp)) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
             ) {
+                viewModel.vertical?.sheetId?.let { sheet ->
+                    TextButton(onClick = { viewModel.closeVertical(); onSheet(sheet) }) { Text("‹ Lámina") }
+                }
+                if (view.kind == BimViewKind.SECTION) FilledTonalButton(onClick = { editing = true }) { Text("Línea") }
                 BimPlanSettings.SCALES.forEach { scale ->
                     FilterChip(
                         selected = view.scale == scale,
@@ -104,40 +219,11 @@ internal fun BimVerticalViewDialog(viewModel: BimEditorViewModel, viewId: String
                         label = { Text("1:$scale") }
                     )
                 }
+                if (view.hidesSomething) TextButton(onClick = viewModel::showAll) { Text("Mostrar todo") }
             }
-            val drawn = content
-            if (drawn == null) Text("Dibujando…")
-            drawn?.warnings?.forEach { Text(it, style = MaterialTheme.typography.labelMedium) }
-            Canvas(
-                Modifier.weight(1f).fillMaxWidth().clipToBounds().background(Color.White)
-                    .testTag("vertical-canvas")
-                    .pointerInput(Unit) {
-                        detectTransformGestures { centroid, drag, factor, _ ->
-                            val next = (zoom * factor).coerceIn(0.5f, 20f)
-                            val centre = Offset(size.width / 2f, size.height / 2f)
-                            // El punto entre los dedos se queda en su sitio.
-                            pan = centroid - centre - (centroid - centre - pan) * (next / zoom) + drag
-                            zoom = next
-                        }
-                    }
-            ) {
-                if (drawn == null || size.width <= 0f || size.height <= 0f) return@Canvas
-                val unit = (min(size.width / drawn.widthMm, size.height / drawn.heightMm) * zoom).toFloat()
-                val page = BimPlanSheet(
-                    drawn.widthMm, drawn.heightMm,
-                    BimPoint2(0.0, 0.0) to BimPoint2(drawn.widthMm, drawn.heightMm),
-                    drawn.items, emptyList(), true, emptyList()
-                )
-                drawIntoCanvas {
-                    val canvas = it.nativeCanvas
-                    canvas.save()
-                    canvas.translate(
-                        (size.width - drawn.widthMm.toFloat() * unit) / 2f + pan.x,
-                        (size.height - drawn.heightMm.toFloat() * unit) / 2f + pan.y
-                    )
-                    BimSheetRenderer.draw(canvas, page, unit, 1f)
-                    canvas.restore()
-                }
+            if (content == null) Text("Dibujando…", color = Color.Black)
+            content?.warnings?.forEach {
+                Text(it, color = Color.Black, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -147,6 +233,16 @@ internal fun BimVerticalViewDialog(viewModel: BimEditorViewModel, viewId: String
             viewModel.updateSheets(viewModel.sheets.withView(view.copy(section = line)))
         }
     }
+}
+
+/** Identidades que se resaltan; un muro son todos sus tramos. */
+private fun selectedInView(state: BimEditorUiState): Set<String> {
+    val wall = state.selectedWallId?.takeIf { state.document.wall(it) != null }
+    if (wall != null) return BimWallRuns.of(state.document, wall).wallIds.map { it.value }.toSet()
+    return setOfNotNull(
+        state.selectedOpeningId?.value ?: state.selectedElementId?.value
+            ?: state.selectedSlabId?.value ?: state.selectedFoundation
+    )
 }
 
 /** Traza la línea de una sección sobre la planta, tal como se imprime. */

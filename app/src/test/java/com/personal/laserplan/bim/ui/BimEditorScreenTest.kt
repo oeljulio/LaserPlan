@@ -696,6 +696,23 @@ class BimEditorScreenTest {
         }
     }
 
+    @Test
+    fun anElevationOpensOnTheMainScreenWithItsTitleAndUndo() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithText("Alzado frontal").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals("auto-elevation-0", editor().vertical?.viewId)
+            assertEquals(1, editor().sheets.views.size)
+        }
+        composeRule.onNodeWithTag("vertical-canvas").assertIsDisplayed()
+        composeRule.onNodeWithText("Vista: Alzado frontal ▾").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Deshacer").assertExists()
+        composeRule.onNodeWithTag("view-current").performClick()
+        composeRule.onNodeWithTag("menu-roofs").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(null, editor().vertical) }
+    }
+
     /** Espera un cálculo en segundo plano, entregando en el hilo principal lo que vaya llegando. */
     private fun awaitState(condition: () -> Boolean) {
         repeat(500) {

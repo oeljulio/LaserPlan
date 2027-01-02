@@ -105,15 +105,11 @@ object BimElevationBuilder {
         val building = shown.filter { BimFoundationIds.parse(it.elementId) == null }
         val meshes = if (building.all { it.triangles.isEmpty() }) shown else building
         if (meshes.all { it.triangles.isEmpty() }) return BimElevationDrawing(emptyList(), emptyList())
-        val a = Math.toRadians(facingDegrees)
-        val look = BimPoint2(-sin(a), cos(a))
+        val frame = facing(meshes, facingDegrees)
+        val origin = frame.origin
+        val look = frame.look
         val points = meshes.flatMap { it.triangles }
-        val front = points.minOf { it.xMm * look.xMm + it.yMm * look.yMm } - 1.0
         val left = points.minOf { it.xMm * look.yMm - it.yMm * look.xMm }
-        // El origen queda delante del edificio y en su borde izquierdo.
-        val origin = BimPoint2(
-            look.xMm * front + look.yMm * left, look.yMm * front - look.xMm * left
-        )
         val drawing = draw(meshes, Frame(origin, look), listOf({ p: BimPoint3 -> p.yMm }), null)
         val buried = draw(shown, Frame(origin, look), listOf({ p: BimPoint3 -> -p.yMm }), null).seen
         // Perfil a lo largo de la fachada más cercana, un poco más allá de sus extremos.
@@ -123,6 +119,106 @@ object BimElevationBuilder {
         return drawing.copy(buried = buried, ground = profile.map { (a, b) ->
             BimPoint2(a.xMm - GROUND_REACH_MM, a.yMm) to BimPoint2(b.xMm - GROUND_REACH_MM, b.yMm)
         })
+    }
+
+    /** Sistema de un alzado: el origen queda delante del edificio y en su borde izquierdo. */
+    private fun facing(meshes: List<BimMesh>, facingDegrees: Double): Frame {
+        val a = Math.toRadians(facingDegrees)
+        val look = BimPoint2(-sin(a), cos(a))
+        val points = meshes.flatMap { it.triangles }
+        val front = points.minOf { it.xMm * look.xMm + it.yMm * look.yMm } - 1.0
+        val left = points.minOf { it.xMm * look.yMm - it.yMm * look.xMm }
+        return Frame(BimPoint2(look.xMm * front + look.yMm * left, look.yMm * front - look.xMm * left), look)
+    }
+
+    /** Lo que ve una vista vertical: su sistema y lo que alcanza. */
+    private class Sight(val frame: Frame, val lengthMm: Double?, val depthMm: Double?) {
+        fun reaches(s: Double) = lengthMm == null || s in 0.0..lengthMm
+        fun within(depth: Double) = depthMm == null || (depth <= 0.0 && depth >= -depthMm)
+    }
+
+    private fun sight(scene: BimScene, view: BimDrawingView, hidden: Set<String>): Sight? {
+        val line = view.section
+        if (view.kind == BimViewKind.SECTION && line != null) {
+            return Sight(Frame(if (line.flipped) line.to else line.from, line.look()), line.lengthMm, line.depthMm)
+        }
+        val shown = scene.meshes.filter { it.elementId !in hidden }
+        val building = shown.filter { BimFoundationIds.parse(it.elementId) == null }
+        val meshes = if (building.all { it.triangles.isEmpty() }) shown else building
+        if (meshes.all { it.triangles.isEmpty() }) return null
+        return Sight(facing(meshes, view.rotationDegrees), null, null)
+    }
+
+    /**
+     * Elemento que se ve en el punto del dibujo ([s] en horizontal, [z] en altura), o nulo.
+     * Manda lo cortado; después, lo más cercano a quien mira. Dentro de un hueco, el hueco.
+     */
+    fun pick(scene: BimScene, view: BimDrawingView, s: Double, z: Double, hidden: Set<String> = emptySet()): String? {
+        val sight = sight(scene, view, hidden) ?: return null
+        if (!sight.reaches(s)) return null
+        val at = BimPoint2(s, z)
+        val meshes = (scene.meshes + scene.openingVolumes).filter { it.elementId !in hidden }
+        if (sight.lengthMm != null) {
+            meshes.forEach { mesh ->
+                val segments = mesh.triangles.chunked(3).mapNotNull {
+                    BimPlanViewBuilder.slice(it.map(sight.frame::to), 0.0)
+                }
+                if (segments.isEmpty()) return@forEach
+                val inside = BimSectionGeometry.section(segments).any { rings ->
+                    contains(rings.first(), at) && rings.drop(1).none { contains(it, at) }
+                }
+                if (inside) return mesh.elementId
+            }
+        }
+        var best: String? = null
+        var nearest = -Double.MAX_VALUE
+        meshes.forEach { mesh ->
+            mesh.triangles.chunked(3).forEach triangle@{ source ->
+                val (a, b, c) = source.map(sight.frame::to)
+                val area = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                // Solo las caras que miran hacia quien observa.
+                if (area <= 1.0) return@triangle
+                val u = ((s - a.xMm) * (c.yMm - a.yMm) - (z - a.yMm) * (c.xMm - a.xMm)) / area
+                val v = ((b.xMm - a.xMm) * (z - a.yMm) - (b.yMm - a.yMm) * (s - a.xMm)) / area
+                if (u < 0.0 || v < 0.0 || u + v > 1.0) return@triangle
+                val depth = a.zMm + u * (b.zMm - a.zMm) + v * (c.zMm - a.zMm)
+                if (depth > nearest && sight.within(depth)) {
+                    nearest = depth
+                    best = mesh.elementId
+                }
+            }
+        }
+        return best
+    }
+
+    /** Silueta de [ids] en el dibujo, para señalar lo elegido aunque algo lo tape. */
+    fun outline(
+        scene: BimScene, view: BimDrawingView, ids: Set<String>, hidden: Set<String> = emptySet()
+    ): List<List<BimPoint2>> {
+        if (ids.isEmpty()) return emptyList()
+        val sight = sight(scene, view, hidden) ?: return emptyList()
+        val faces = (scene.meshes + scene.openingVolumes).filter { it.elementId in ids }.flatMap { mesh ->
+            mesh.triangles.chunked(3).mapNotNull { source ->
+                val triangle = source.map(sight.frame::to)
+                val flat = triangle.map { BimPoint2(it.xMm, it.yMm) }
+                val (a, b, c) = flat
+                val area = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                flat.takeIf { area > 1.0 }
+            }
+        }
+        return BimSectionGeometry.union(faces).flatten()
+    }
+
+    private fun contains(ring: List<BimPoint2>, p: BimPoint2): Boolean {
+        var inside = false
+        ring.indices.forEach {
+            val a = ring[it]
+            val b = ring[(it + 1) % ring.size]
+            if ((a.yMm > p.yMm) != (b.yMm > p.yMm) &&
+                p.xMm < a.xMm + (p.yMm - a.yMm) / (b.yMm - a.yMm) * (b.xMm - a.xMm)
+            ) inside = !inside
+        }
+        return inside
     }
 
     private class Face(

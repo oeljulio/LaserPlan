@@ -37,6 +37,8 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.addViewNotes
 import com.personal.laserplan.bim.presentation.openSpatialView
 import com.personal.laserplan.bim.presentation.openView
+import com.personal.laserplan.bim.presentation.openVertical
+import com.personal.laserplan.bim.presentation.closeVertical
 import com.personal.laserplan.bim.presentation.opensOnPlan
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimDrawingView
@@ -78,7 +80,6 @@ internal fun BimViewsDialog(
     var deleting by remember { mutableStateOf<BimDrawingView?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    var viewing by remember { mutableStateOf<String?>(null) }
     var drawingSection by remember { mutableStateOf(false) }
 
     val automatic = BimViewCatalog.automatic(state.document, state.effectiveTitleBlock.northDegrees)
@@ -101,10 +102,19 @@ internal fun BimViewsDialog(
         else if (current.view(view.id) != view) viewModel.updateSheets(current.withView(view))
     }
 
+    /** Alzados y secciones se trabajan en la pantalla principal. */
+    fun stand(id: String) {
+        onClose()
+        viewModel.openVertical(id)
+    }
+
     fun open(view: BimDrawingView) {
         ensure(view)
         onClose()
-        if (view.kind == BimViewKind.SPATIAL) viewModel.openSpatialView(view.id) else viewModel.openView(view.id)
+        if (view.kind == BimViewKind.SPATIAL) {
+            viewModel.closeVertical()
+            viewModel.openSpatialView(view.id)
+        } else viewModel.openView(view.id)
     }
 
     fun place(view: BimDrawingView, sheetId: String?) {
@@ -152,7 +162,7 @@ internal fun BimViewsDialog(
                 }
             }
             if (view.kind.isVertical) {
-                TextButton(onClick = { ensure(view); viewing = view.id }) { Text("Ver") }
+                TextButton(onClick = { ensure(view); stand(view.id) }) { Text("Ver") }
             }
             TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
             TextButton(onClick = {
@@ -277,7 +287,7 @@ internal fun BimViewsDialog(
                             Entry(view, view.name, null) {
                                 when {
                                     view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL -> open(view)
-                                    view.kind.isVertical -> { ensure(view); viewing = view.id }
+                                    view.kind.isVertical -> { ensure(view); stand(view.id) }
                                     else -> actions(view.id)
                                 }
                             }
@@ -298,7 +308,7 @@ internal fun BimViewsDialog(
                                     name = freeName(view.name, current.views.map { it.name }.toSet())
                                 )
                                 viewModel.updateSheets(current.copy(views = current.views + named))
-                                viewing = named.id
+                                stand(named.id)
                             })
                         }
                         newViews(state, set).forEach { (label, view) ->
@@ -323,7 +333,6 @@ internal fun BimViewsDialog(
         confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } }
     )
 
-    viewing?.let { id -> BimVerticalViewDialog(viewModel, id) { viewing = null } }
     if (drawingSection) {
         BimSectionLineDialog(viewModel, null, { drawingSection = false }) { line ->
             drawingSection = false
@@ -336,7 +345,7 @@ internal fun BimViewsDialog(
                 scale = 100, section = line
             )
             viewModel.updateSheets(current.copy(views = current.views + view))
-            viewing = view.id
+            stand(view.id)
         }
     }
 

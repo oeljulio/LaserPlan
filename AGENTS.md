@@ -23,6 +23,12 @@ solo para funciones que lo requieran. Fase actual: arquitectura y estructura; la
 - Responder en español, directo. Informe final: cambios, archivos, SHA, rama, PR,
   verificaciones, artefactos, limitaciones y bloqueos.
 
+### Conexión con Claude (MCP)
+
+Regla del usuario (2027-01-02): todo cambio que incida en el MCP lo actualiza en la misma entrega, en la app
+(`bim/link/`) y, si hace falta, en el servidor (`server/`), con sus pruebas. Aplica a elementos, propiedades,
+anotaciones y vistas nuevas: deben poder consultarse, modificarse y verse desde el chat cuando corresponda.
+
 ## Tecnología
 
 - Kotlin, Jetpack Compose, Material 3, Clean Architecture y MVVM; Gradle Kotlin DSL; JDK 17.

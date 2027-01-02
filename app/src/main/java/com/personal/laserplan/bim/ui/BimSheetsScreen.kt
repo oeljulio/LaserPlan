@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.openVertical
 import com.personal.laserplan.geometry.bim.BimViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -202,8 +203,11 @@ internal fun BimSheetsScreen(
     var pending by remember(sheet?.id) { mutableStateOf<Pair<Int, BimDrawingView>?>(null) }
     var confirmDelete by remember(sheet?.id) { mutableStateOf(false) }
     var editingBlock by remember { mutableStateOf(false) }
-    var viewing by remember { mutableStateOf<String?>(null) }
-    viewing?.let { id -> BimVerticalViewDialog(viewModel, id) { viewing = null } }
+    /** Sale de la lámina y deja el alzado o la sección en la pantalla principal. */
+    fun stand(id: String) {
+        viewModel.openVertical(id, sheet?.id)
+        onClose()
+    }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -392,7 +396,7 @@ internal fun BimSheetsScreen(
             onMove = { index, x, y -> apply(set.moved(sheet.id, index, x, y)) },
             onOpen = { index ->
                 val opened = sheet.placements.getOrNull(index)?.let { set.view(it.viewId) }
-                if (opened?.kind?.isVertical == true) viewing = opened.id
+                if (opened?.kind?.isVertical == true) stand(opened.id)
                 else if (opened?.kind?.opensOnPlan == true) onOpen(sheet.id, index)
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
@@ -421,7 +425,7 @@ internal fun BimSheetsScreen(
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
                     )
                     if (view.kind.opensOnPlan) TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
-                    if (view.kind.isVertical) TextButton(onClick = { viewing = view.id }) { Text("Ver") }
+                    if (view.kind.isVertical) TextButton(onClick = { stand(view.id) }) { Text("Ver") }
                     TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                     TextButton(onClick = {
                         selected = null
