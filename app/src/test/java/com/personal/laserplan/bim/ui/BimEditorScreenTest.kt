@@ -971,8 +971,8 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("object-point-smooth").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("object-void").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("object-a-0-fx").performScrollTo().performClick()
-        composeRule.onNodeWithTag("object-formula").performTextReplacement("ancho / 4")
-        composeRule.onNodeWithTag("object-formula-accept").performClick()
+        composeRule.onNodeWithTag("object-formula").performScrollTo().performTextReplacement("ancho / 4")
+        composeRule.onNodeWithTag("object-formula-accept").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("object-save").performClick()
         composeRule.runOnIdle {
             val part = viewModel.state.document.objectDefinitions().single().parts.last()

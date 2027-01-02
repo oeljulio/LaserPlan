@@ -533,7 +533,7 @@ private fun picture(
     return Bitmap.createBitmap(pixels, wide, high, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
-/** Una medida de una pieza: número fijo o fórmula. */
+/** Una medida de una pieza: número fijo o fórmula. La fórmula se escribe debajo, sin ventanas. */
 @Composable
 private fun SpanField(
     label: String, value: Double, formula: String?, result: Double, tag: String, names: Map<String, Double>,
@@ -545,9 +545,9 @@ private fun SpanField(
         else OutlinedButton(onClick = { writing = true }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
             Text("$label = $formula (" + formatMillimeters(result) + ")", maxLines = 2)
         }
-        TextButton(onClick = { writing = true }, modifier = Modifier.testTag("$tag-fx")) { Text("fx") }
+        TextButton(onClick = { writing = !writing }, modifier = Modifier.testTag("$tag-fx")) { Text("fx") }
     }
-    if (writing) FormulaDialog(label, formula ?: formatMillimeters(value), names, formula != null,
+    if (writing) FormulaEditor(label, formula ?: formatMillimeters(value), names, formula != null,
         onAccept = { text, number -> writing = false; change(number, text) },
         onFixed = { writing = false; change(result, null) },
         onDismiss = { writing = false }
@@ -555,43 +555,37 @@ private fun SpanField(
 }
 
 @Composable
-private fun FormulaDialog(
+private fun FormulaEditor(
     label: String, initial: String, names: Map<String, Double>, isFormula: Boolean,
     onAccept: (String, Double) -> Unit, onFixed: () -> Unit, onDismiss: () -> Unit
 ) {
     var text by remember { mutableStateOf(initial) }
     val result = runCatching { BimFormula.evaluate(text, names) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Fórmula de " + label.lowercase()) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
-                    text, { text = it }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("object-formula")
-                )
-                ChipRow {
-                    (names.keys.toList() + listOf("+", "-", "*", "/", "(", ")")).forEach { word ->
-                        TextButton(onClick = { text += if (word.length == 1 && word in "+-*/()") " $word " else word }) {
-                            Text(word)
-                        }
-                    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            text, { text = it }, singleLine = true, label = { Text("Fórmula de " + label.lowercase()) },
+            modifier = Modifier.fillMaxWidth().testTag("object-formula")
+        )
+        ChipRow {
+            (names.keys.toList() + listOf("+", "-", "*", "/", "(", ")")).forEach { word ->
+                TextButton(onClick = { text += if (word.length == 1 && word in "+-*/()") " $word " else word }) {
+                    Text(word)
                 }
-                Text(
-                    result.fold({ "Da " + formatMillimeters(it) + " mm" }, { it.message.orEmpty() }),
-                    color = if (result.isSuccess) Color.Unspecified else MaterialTheme.colorScheme.error
-                )
-                if (isFormula) TextButton(onClick = onFixed) { Text("Volver a un número fijo") }
             }
-        },
-        confirmButton = {
+        }
+        Text(
+            result.fold({ "Da " + formatMillimeters(it) + " mm" }, { it.message.orEmpty() }),
+            color = if (result.isSuccess) Color.Unspecified else MaterialTheme.colorScheme.error
+        )
+        ChipRow {
             TextButton(
                 onClick = { result.getOrNull()?.let { onAccept(text.trim(), it) } }, enabled = result.isSuccess,
                 modifier = Modifier.testTag("object-formula-accept")
             ) { Text("Aceptar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            if (isFormula) TextButton(onClick = onFixed) { Text("Número fijo") }
+        }
+    }
 }
 
 /**
