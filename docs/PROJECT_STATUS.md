@@ -483,3 +483,13 @@ Observado y sin corregir:
 - Los alzados dibujan puerta y ventanas sin marcos ni hojas en la imagen generada.
 - Rótulos de estructura y cimentación montados sobre las líneas.
 - En la casita de prueba no hay solado y los frentes de pilares y vigas quedan sin forrar.
+
+### Selector de todas las vistas (2027-01-02, aprobado: opción A)
+
+En `bim/claude-modelar`, `a29c16b`, CI #757 correcta; sin probar en el móvil y sin unir.
+
+- El selector de la barra superior abre la lista de todas las vistas: cubiertas, plantas, cimentación, estructura, alzados, secciones, 3D, cuadros y propias. También con una vista abierta.
+- Un toque abre; mantener pulsado o «⋮» permite nombrar, duplicar, borrar o poner en lámina. «+ Vista» de las láminas sale agrupado igual.
+- «Vistas» deja de estar en «Planos».
+- Corregido un fallo anterior: abrir o renombrar una vista automática que no estaba en ninguna lámina no hacía nada.
+- Límite: alzados y secciones solo se consultan.
