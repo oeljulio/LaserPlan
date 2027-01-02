@@ -15,9 +15,24 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Estado compartido entre la pantalla y el servicio que atiende a Claude. */
 object BimLink {
-    /** Proyecto abierto; lo publica la pantalla principal. */
+    /** Quien atiende las consultas; existe mientras la app tiene un proyecto abierto. */
     @Volatile
-    var project: BimLinkProject? = null
+    var host: BimLinkHost? = null
+
+    /** Si Claude, además de mirar, puede modificar. Apagado hasta que el usuario lo activa. */
+    var canModify by mutableStateOf(false)
+        private set
+
+    /** Lee la elección guardada. */
+    fun load(context: Context) {
+        canModify = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("modify", false)
+    }
+
+    /** Activa o quita el permiso de modificar. */
+    fun allowModify(context: Context, allowed: Boolean) {
+        canModify = allowed
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("modify", allowed).apply()
+    }
 
     /** Verdadero mientras el servicio está encendido. */
     var active by mutableStateOf(false)

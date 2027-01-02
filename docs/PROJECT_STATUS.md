@@ -18,7 +18,29 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
-## Conexión con Claude, entrega 1 «solo mirar» (en `main` desde el 2027-01-02; sin probar en el móvil)
+## Conexión con Claude, vistas para inspeccionar (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
+
+- `ver` admite planta, estructura, cimentación, cubiertas, alzados, sección por dos puntos y 3D. Servidor 0.4.0.
+- El 3D lo dibuja la app por software (`BimLinkImage3d`): paralelo, color por tipo de pieza y aristas; permite elegir ángulo, ocultar grupos y encuadrar un nudo. No es la vista 3D de pantalla, y no muestra terreno ni texturas. Solo se ejecuta cuando Claude pide la imagen, fuera del hilo de pantalla. Consumo no medido en el móvil.
+- Verificación: `57b88a0`, CI 53282082722 (#750) correcta, firma comprobada.
+
+## Conexión con Claude, entrega 3 «el resto» (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
+
+- `modelar` añade pilares, vigas, forjados, huecos de forjado, cubiertas, escaleras (libres o encajadas), cimentación y objetos; mover, girar, cambiar medidas y borrar. `tipos` los lista. Servidor 0.3.0.
+- Fuera: desagües, barandillas, cerrajería, falsos techos, alicatados, acabados y `ver` en 3D.
+- Los pilares se ponen donde se indica, sin alinearse solos a los muros como al tocar.
+- Verificación: `8e94380`, CI 53269648466 (#749) correcta, firma comprobada.
+
+## Conexión con Claude, entrega 2 «modelar lo básico» (rama `bim/claude-modelar`; probada por el usuario el 2027-01-02, sin unir)
+
+- Órdenes (`modelar`) para niveles, muros, puertas, ventanas, pasos y recintos; consulta nueva `tipos`. Cada lote entra entero o no entra, usa las validaciones de la app y se revierte con un solo «Deshacer». No se borran niveles.
+- «Permitir que Claude modifique», apagado por defecto (añadido sobre el diseño). Antes del primer cambio de cada conexión se guarda una copia del proyecto, «(antes de Claude dd-MM HH:mm)».
+- Se rechaza un lote calculado sobre una revisión antigua; un lote repetido no se aplica dos veces.
+- Falta: órdenes pendientes 24 h (hoy la llamada caduca a los 60 s), `comprobar`, `ver` en 3D y la entrega 3 (estructura, cubiertas, escaleras y objetos).
+- El servidor se publica también desde esta rama (versión 0.2.0).
+- Verificación: `964d9c9`, CI 53266107665 (#748) correcta, firma comprobada; servidor, CI 53265797126.
+
+## Conexión con Claude, entrega 1 «solo mirar» (en `main` desde el 2027-01-02; probada y aceptada por el usuario)
 
 - `server/`: buzón MCP para Cloudflare Workers, sin dependencias en ejecución, con OAuth propio de un solo usuario. Puesta en marcha en `server/README.md`. Publicado el 2027-01-02 en `https://laserplan-buzon.oeljulio.workers.dev`.
 - App: «Conectar con Claude» en el inicio, apagada por defecto; aviso fijo con «Parar»; clave cifrada en el almacén de Android. Permisos nuevos: internet, servicio en primer plano y notificaciones.
@@ -446,3 +468,40 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva.
 ## Formatos
 
 Ver `FORMATOS.md`.
+
+### Revisión de la casita en todas las vistas (2027-01-02)
+
+Corregido en `a76b286` (CI #751 correcto, firma verificada; servidor 0.4.1; sin probar en el móvil):
+
+- La cubierta creada desde el chat con peto no llevaba albardilla.
+- Las listas enviadas como texto se rechazaban o se ignoraban (`desde`, `hasta`, `ocultar`, `centro`).
+- Los rótulos salían cortados en las imágenes de vistas.
+
+Observado y sin corregir:
+
+- La sección no muestra cortadas las capas de la cubierta sobre el hormigón (causa por confirmar).
+- Los alzados dibujan puerta y ventanas sin marcos ni hojas en la imagen generada.
+- Rótulos de estructura y cimentación montados sobre las líneas.
+- En la casita de prueba no hay solado y los frentes de pilares y vigas quedan sin forrar.
+
+### Selector de todas las vistas (2027-01-02, aprobado: opción A)
+
+En `bim/claude-modelar`, `a29c16b`, CI #757 correcta; sin probar en el móvil y sin unir.
+
+- El selector de la barra superior abre la lista de todas las vistas: cubiertas, plantas, cimentación, estructura, alzados, secciones, 3D, cuadros y propias. También con una vista abierta.
+- Un toque abre; mantener pulsado o «⋮» permite nombrar, duplicar, borrar o poner en lámina. «+ Vista» de las láminas sale agrupado igual.
+- «Vistas» deja de estar en «Planos».
+- Corregido un fallo anterior: abrir o renombrar una vista automática que no estaba en ninguna lámina no hacía nada.
+- Límite: alzados y secciones solo se consultan.
+
+## Alzados y secciones en la pantalla principal (2027-01-02, aprobado)
+
+Aprobadas tres entregas en `bim/claude-modelar`: (1) trabajar en ellos, (2) editar con el dedo y (3) anotar.
+
+Entrega 1 (`761d1cd`, CI #758 correcto, APK Debug con la firma fija): los alzados y secciones se abren en la
+pantalla principal desde el selector o desde una lámina, con título, Deshacer/Rehacer y escala. Un toque elige
+el elemento (`BimElevationBuilder.pick`), lo resalta (`outline`) y abre su ficha; lo oculto se guarda en la
+vista. Sin cambios de formato ni de MCP. Pendiente de prueba en el móvil.
+
+Pendiente: entrega 2 (arrastrar y colocar huecos, alturas de planta) y 3 (cotas, niveles y textos, con
+ampliación del formato y órdenes del MCP).

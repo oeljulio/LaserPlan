@@ -34,12 +34,73 @@ export const TOOLS = [
     annotations: { readOnlyHint: true },
   },
   {
-    name: 'ver',
-    description: 'Imagen de la planta de un nivel, dibujada por la app.',
+    name: 'tipos',
+    description: 'Tipos de muro, puerta, ventana, pilar, viga, forjado y cubierta, y objetos disponibles.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'modelar',
+    description: `Modifica el modelo. El lote entra entero o no entra, y el usuario lo deshace con un solo «Deshacer».
+Antes: «estado» (da revision) y «listar». Medidas en mm; puntos [x, y]; los muros se dibujan por su eje.
+Dos extremos se unen solo si coinciden exactamente (con un nodo o sobre el eje de otro muro).
+Órdenes (campo op):
+crear_nivel {nombre?, cotaMm?, copiarMurosDe?, ref?}; cambiar_nivel {nivel, nombre?, cotaMm?}
+muro {nivel, inicio, fin, tipo?, grosorMm?, alturaMm?, ref?}  (altura 2500 si no se dice)
+cambiar_muro {muro, longitudMm?, grosorMm?, alturaMm?, voltear?}; mover_muro {muro, dxMm, dyMm}; borrar_muro {muro}
+hueco {clase: puerta|ventana|paso, nivel + centro [x,y]  o  muro + desdeInicioMm, tipo?, anchoMm?, altoMm?, alfeizarMm?, abreHacia [x,y]?, bisagraAlFinal?, ref?}  (anchoMm y altoMm son del hueco de obra)
+cambiar_hueco {hueco, desdeInicioMm?, anchoMm?, altoMm?, alfeizarMm?, abreHacia?, bisagraAlFinal?}; borrar_hueco {hueco}
+recinto {nivel, punto, nombre?, ref?}; cambiar_recinto {recinto, nombre}; borrar_recinto {recinto}
+Estructura y cubiertas:
+pilar {nivel, punto, tipo? o anchoMm?, fondoMm?, circular?, giroGrados?, alturaMm?}
+viga {nivel, inicio, fin, tipo? o anchoMm?, cantoMm?}
+forjado {nivel, punto dentro de los muros o contorno [[x,y],...], tipo? o grosorMm?, caraSuperiorMm?}; cambiar_forjado {forjado, tipo?, grosorMm?, caraSuperiorMm?}; borrar_forjado {forjado}
+cubierta {nivel, punto o contorno, forma plana|un_agua|dos_aguas|cuatro_aguas, pendientePorCiento?, direccionGrados?, aleroMm?, petoMm?, albardilla?, tipo?}  (con peto lleva albardilla salvo albardilla:false)
+hueco_forjado {nivel, centro, anchoMm, fondoMm, giroGrados?}
+escalera {nivel, punto (arranque), trazado recta|L|U, direccionGrados?, giraIzquierda?, anchoMm?, huellaMm?, usoRestringido?}; con encajar:true, punto es cualquiera dentro del recuadro de muros y se elige sola la posición
+cimentacion {zapataLadoMm?, zapataCantoMm?, riostraAnchoMm?, riostraAltoMm?, soleraMm?, encachadoMm?, limpiezaMm?, caraSuperiorZapataMm?}  (bajo la planta más baja; zapatas bajo los pilares); quitar_cimentacion {}
+objeto {nivel, objeto (nombre de «tipos»), punto (centro), giroGrados?, anchoMm?, fondoMm?, altoMm?, elevacionMm?}
+mover_elemento {elemento, dxMm, dyMm}; girar_elemento {elemento, giroGrados}; borrar_elemento {elemento}
+cambiar_elemento {elemento, y solo las medidas propias de su clase: anchoMm, fondoMm, cantoMm, alturaMm, altoMm, elevacionMm, huellaMm, forma, pendientePorCiento, direccionGrados, aleroMm, petoMm, albardilla}
+No hay órdenes para desagües, barandillas, cerrajería, falsos techos ni alicatados.
+Una «ref» da nombre a lo creado para usarlo en órdenes posteriores del mismo lote.`,
     inputSchema: {
       type: 'object',
-      properties: { nivel: { type: 'string', description: 'Nombre o id del nivel.' } },
-      required: ['nivel'],
+      properties: {
+        revision: { type: 'integer', description: 'Revisión leída con estado o listar.' },
+        lote: { type: 'string', description: 'Identificador nuevo para este lote; repetirlo no lo aplica dos veces.' },
+        ordenes: { type: 'array', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'] } },
+      },
+      required: ['revision', 'lote', 'ordenes'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
+    name: 'ver',
+    description: `Imagen dibujada por la app. vista: planta (por defecto) y estructura piden «nivel»; cimentacion; cubiertas;
+alzado con «lado»; seccion con «desde» y «hasta» [x, y] (mira a la izquierda de desde→hasta; voltear:true al otro lado);
+3d, con desde3d u azimutGrados, elevacionGrados (90 desde arriba, negativo desde abajo), ocultar y, para ver de cerca un nudo, centro [x,y,z] y radioMm.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        vista: { type: 'string', enum: ['planta', 'estructura', 'cimentacion', 'cubiertas', 'alzado', 'seccion', '3d'] },
+        nivel: { type: 'string', description: 'Nombre o id del nivel.' },
+        lado: { type: 'string', enum: ['frontal', 'derecho', 'posterior', 'izquierdo'] },
+        desde: { type: 'array', items: { type: 'number' } },
+        hasta: { type: 'array', items: { type: 'number' } },
+        voltear: { type: 'boolean' },
+        profundidadMm: { type: 'number' },
+        desde3d: { type: 'string', enum: ['frente', 'derecha', 'detras', 'izquierda'] },
+        azimutGrados: { type: 'number' },
+        elevacionGrados: { type: 'number' },
+        ocultar: {
+          type: 'array',
+          items: { type: 'string', enum: ['cubierta', 'forjados', 'muros', 'pilares', 'vigas', 'puertas_ventanas', 'cimentacion', 'objetos', 'escaleras'] },
+        },
+        centro: { type: 'array', items: { type: 'number' } },
+        radioMm: { type: 'number' },
+      },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
@@ -264,8 +325,8 @@ ${message ? `<p style="color:#b00020">${escape(message)}</p>` : ''}
         return reply({
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'LaserPlan', version: '0.1.0' },
-          instructions: 'Consulta el proyecto BIM abierto en LaserPlan. Solo lectura. Medidas en milímetros.',
+          serverInfo: { name: 'LaserPlan', version: '0.4.1' },
+          instructions: 'Consulta y modela el proyecto BIM abierto en LaserPlan. Medidas en milímetros. Modifica solo lo que el usuario pida y comprueba el resultado con listar o ver.',
         });
       }
       case 'ping':

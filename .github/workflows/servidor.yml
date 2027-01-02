@@ -3,7 +3,7 @@ name: LaserPlan servidor
 # Prueba el buzón de Claude y, si están los secretos de Cloudflare, lo publica.
 on:
   push:
-    branches: [main, bim/conexion-claude]
+    branches: [main, bim/claude-modelar]
     paths: ['server/**', '.github/workflows/servidor.yml']
   workflow_dispatch:
 

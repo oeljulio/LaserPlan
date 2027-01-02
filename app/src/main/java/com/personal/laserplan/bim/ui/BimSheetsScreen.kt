@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.openVertical
+import com.personal.laserplan.geometry.bim.BimViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -154,6 +156,18 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
     return saved + (areas + automatic).filterNot { it.second.name in names }
 }
 
+/** Grupo con el que la vista sale en «+ Vista», en el mismo orden que el selector de vistas. */
+private fun sheetGroup(view: BimDrawingView): BimViewGroup = when {
+    view.kind.isTable -> BimViewGroup.TABLES
+    view.kind == BimViewKind.ARCHITECTURE -> BimViewGroup.PLANS
+    view.kind == BimViewKind.ROOF || view.kind == BimViewKind.FOUNDATION ||
+        view.kind == BimViewKind.STRUCTURE -> BimViewGroup.STRUCTURE
+    view.kind == BimViewKind.ELEVATION -> BimViewGroup.ELEVATIONS
+    view.kind == BimViewKind.SECTION -> BimViewGroup.SECTIONS
+    view.kind == BimViewKind.SITE -> BimViewGroup.SITE
+    else -> BimViewGroup.OWN
+}
+
 /** Los cuatro alzados que se pueden crear desde la lista. */
 internal fun elevationViews(state: BimEditorUiState): List<Pair<String, BimDrawingView>> =
     addable(state, BimSheetSet()).filter { it.second.kind == BimViewKind.ELEVATION }
@@ -189,8 +203,11 @@ internal fun BimSheetsScreen(
     var pending by remember(sheet?.id) { mutableStateOf<Pair<Int, BimDrawingView>?>(null) }
     var confirmDelete by remember(sheet?.id) { mutableStateOf(false) }
     var editingBlock by remember { mutableStateOf(false) }
-    var viewing by remember { mutableStateOf<String?>(null) }
-    viewing?.let { id -> BimVerticalViewDialog(viewModel, id) { viewing = null } }
+    /** Sale de la lámina y deja el alzado o la sección en la pantalla principal. */
+    fun stand(id: String) {
+        viewModel.openVertical(id, sheet?.id)
+        onClose()
+    }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -339,8 +356,14 @@ internal fun BimSheetsScreen(
             Box {
                 TextButton(onClick = { adding = true }, enabled = !busy) { Text("+ Vista") }
                 DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
-                    addable(state, set).forEach { (label, view) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { add(view) })
+                    addable(state, set).groupBy { sheetGroup(it.second) }.toSortedMap().forEach { (group, views) ->
+                        Text(
+                            group.label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        views.forEach { (label, view) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { add(view) })
+                        }
                     }
                 }
             }
@@ -373,7 +396,7 @@ internal fun BimSheetsScreen(
             onMove = { index, x, y -> apply(set.moved(sheet.id, index, x, y)) },
             onOpen = { index ->
                 val opened = sheet.placements.getOrNull(index)?.let { set.view(it.viewId) }
-                if (opened?.kind?.isVertical == true) viewing = opened.id
+                if (opened?.kind?.isVertical == true) stand(opened.id)
                 else if (opened?.kind?.opensOnPlan == true) onOpen(sheet.id, index)
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
@@ -402,7 +425,7 @@ internal fun BimSheetsScreen(
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
                     )
                     if (view.kind.opensOnPlan) TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
-                    if (view.kind.isVertical) TextButton(onClick = { viewing = view.id }) { Text("Ver") }
+                    if (view.kind.isVertical) TextButton(onClick = { stand(view.id) }) { Text("Ver") }
                     TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                     TextButton(onClick = {
                         selected = null

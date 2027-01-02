@@ -8,49 +8,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimStoreys
-
-/** Plantas para el menú de la barra superior: cubiertas, cada planta y la cimentación. */
-@Composable
-internal fun BimLevelMenu(
-    state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit,
-    cut: BimPlanCut, onCut: (BimPlanCut) -> Unit
-) {
-    fun mark(chosen: Boolean) = if (chosen) "● " else "○ "
-    DropdownMenuItem(
-        text = { Text(mark(cut == BimPlanCut.ROOFS) + BimPlanCut.ROOFS.title) },
-        modifier = Modifier.testTag("menu-roofs"),
-        onClick = { close(); onCut(BimPlanCut.ROOFS) }
-    )
-    state.document.levels().sortedByDescending { it.elevationMm }.forEach { level ->
-        DropdownMenuItem(
-            text = {
-                Text(
-                    mark(level.id == state.activeLevelId && cut == BimPlanCut.LEVEL) +
-                        level.name + " · " + elevationLabel(level.elevationMm)
-                )
-            },
-            onClick = { close(); onCut(BimPlanCut.LEVEL); viewModel.goToLevel(level.id) }
-        )
-    }
-    DropdownMenuItem(
-        text = { Text(mark(cut == BimPlanCut.FOUNDATION) + BimPlanCut.FOUNDATION.title) },
-        modifier = Modifier.testTag("menu-foundation"),
-        onClick = { close(); onCut(BimPlanCut.FOUNDATION) }
-    )
-}
 
 /** Cota de una planta como se rotula en los planos: «±0,00 m», «+3,00 m». */
 internal fun elevationLabel(elevationMm: Double): String {

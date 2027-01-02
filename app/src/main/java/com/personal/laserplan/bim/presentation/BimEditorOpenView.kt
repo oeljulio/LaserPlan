@@ -65,6 +65,7 @@ fun BimEditorViewModel.openView(viewId: String, sheetId: String? = null, index: 
         state = state.copy(message = "«${view.name}» no se puede abrir sobre la planta.")
         return
     }
+    closeVertical()
     closeView()
     closeSpatialView()
     val snapshot = BimModelSnapshot(state.activeLevelId, state.visibility, state.viewport)

@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.test.performSemanticsAction
 import com.personal.laserplan.bim.presentation.deleteTag
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.bim.presentation.setOpeningType
@@ -46,7 +47,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
@@ -655,9 +655,8 @@ class BimEditorScreenTest {
     @Test
     fun aViewIsCreatedAndOpenedFromTheList() {
         fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
-        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
-        composeRule.onNodeWithText("Vistas").performClick()
-        composeRule.onNodeWithText("Nueva vista").performClick()
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithText("Nueva vista").performScrollTo().performClick()
         composeRule.onNodeWithText("Planta: Nivel 0").performClick()
         composeRule.onNodeWithTag("view-bar").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(1, editor().sheets.views.size) }
@@ -666,21 +665,52 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun everyViewIsReachedFromTheTopBarAlsoWithAViewOpen() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithText("Estructura Nivel 0").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals("auto-structure-level-0", editor().state.openView?.viewId) }
+        composeRule.onNodeWithTag("view-current").performClick()
+        composeRule.onNodeWithText("Alzados").performScrollTo().assertExists()
+        composeRule.onNodeWithContentDescription("Acciones de Cimentación").performScrollTo().performClick()
+        composeRule.onNodeWithText("A lámina").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("menu-foundation").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(null, editor().state.openView) }
+    }
+
+    @Test
     fun theSamePlanChangesItsCutAndItsDetailWithoutOpeningViews() {
         fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
         composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("menu-foundation").performClick()
+        composeRule.onNodeWithTag("menu-foundation").performScrollTo().performClick()
         composeRule.onNodeWithText("Rango").assertIsDisplayed()
         composeRule.onNodeWithTag("plan-detail").performClick()
         composeRule.onNodeWithText("Bajo").performClick()
         composeRule.onNodeWithText("Detalle: Bajo ▾").assertIsDisplayed()
         composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("menu-roofs").performClick()
+        composeRule.onNodeWithTag("menu-roofs").performScrollTo().performClick()
         composeRule.onNodeWithText("Rango").assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(null, editor().state.openView)
             assertEquals(0, editor().sheets.views.size)
         }
+    }
+
+    @Test
+    fun anElevationOpensOnTheMainScreenWithItsTitleAndUndo() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithText("Alzado frontal").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals("auto-elevation-0", editor().vertical?.viewId)
+            assertEquals(1, editor().sheets.views.size)
+        }
+        composeRule.onNodeWithTag("vertical-canvas").assertIsDisplayed()
+        composeRule.onNodeWithText("Vista: Alzado frontal ▾").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Deshacer").assertExists()
+        composeRule.onNodeWithTag("view-current").performClick()
+        composeRule.onNodeWithTag("menu-roofs").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(null, editor().vertical) }
     }
 
     /** Espera un cálculo en segundo plano, entregando en el hilo principal lo que vaya llegando. */
@@ -705,11 +735,11 @@ class BimEditorScreenTest {
             viewModel.setTool(BimEditorTool.SELECT)
         }
         composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("menu-foundation").performClick()
+        composeRule.onNodeWithTag("menu-foundation").performScrollTo().performClick()
         val wall = { viewModel.state.document.walls().single().id.value }
         awaitState { wall() in viewModel.state.rangeHidden }
         composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNode(hasText("Nivel 0 · ", substring = true)).performClick()
+        composeRule.onNode(hasText("Nivel 0 · ", substring = true)).performScrollTo().performClick()
         awaitState { viewModel.state.rangeHidden.isEmpty() }
     }
 
@@ -787,7 +817,7 @@ class BimEditorScreenTest {
         }
         fun choose(level: BimLevel) {
             composeRule.onNodeWithTag("level-current").performClick()
-            composeRule.onNode(hasText(level.name + " · ", substring = true)).performClick()
+            composeRule.onNode(hasText(level.name + " · ", substring = true)).performScrollTo().performClick()
             composeRule.runOnIdle { assertEquals(level.id, viewModel.state.activeLevelId) }
         }
         choose(viewModel.state.document.levels().maxBy { it.elevationMm })

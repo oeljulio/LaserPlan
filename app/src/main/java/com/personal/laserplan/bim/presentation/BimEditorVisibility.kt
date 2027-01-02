@@ -56,6 +56,7 @@ fun BimEditorViewModel.hideSelection(alike: Boolean) {
         changeView { it.copy(hiddenModel = next.categories, hiddenTypes = next.types, hiddenIds = next.elements) }
         return
     }
+    keepInVertical(next)
     state = state.copy(visibility = next, message = "Oculto. Recupéralo en «Visibilidad».")
 }
 
@@ -75,7 +76,21 @@ private fun BimEditorViewModel.applyVisibility(next: BimVisibility) {
         }
         return
     }
+    keepInVertical(next)
     state = state.copy(visibility = next)
+}
+
+/** El alzado o la sección abiertos guardan lo que se oculta en ellos. */
+private fun BimEditorViewModel.keepInVertical(next: BimVisibility) {
+    val view = vertical?.let { sheets.view(it.viewId) } ?: return
+    updateSheets(
+        sheets.withView(
+            view.copy(
+                hiddenModel = next.categories, hiddenTypes = next.types, hiddenIds = next.elements,
+                hiddenLevels = next.levels
+            )
+        )
+    )
 }
 
 /** Muestra u oculta una planta entera. */
@@ -108,6 +123,7 @@ fun BimEditorViewModel.toggleCategory(category: BimVisibilityCategory) {
         changeView { it.copy(hiddenModel = categories) }
         return
     }
+    keepInVertical(shown.copy(categories = categories))
     state = state.copy(visibility = shown.copy(categories = categories))
 }
 
@@ -118,6 +134,7 @@ fun BimEditorViewModel.showAll() {
         return
     }
     val shown = state.visibility
+    keepInVertical(BimVisibility())
     state = state.copy(
         visibility = BimVisibility(axes3d = shown.axes3d, levelLines3d = shown.levelLines3d),
         message = "Todo visible."

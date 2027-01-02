@@ -5,8 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.Properties
 
 /** Mantiene abierto un único proyecto y su editor. */
@@ -78,6 +82,26 @@ class BimProjectsViewModel(
             }
             "Copia guardada."
         }.getOrElse { "No se pudo exportar: " + it.message }
+    }
+
+    /**
+     * Guarda el proyecto abierto como otro proyecto, sin abrirlo, antes de que Claude
+     * lo modifique. Devuelve el nombre de la copia; falla si no se pudo guardar.
+     */
+    fun backupForClaude(): String {
+        val document = editor.state.document
+        val bytes = ByteArrayOutputStream()
+        store.export(
+            current.name, document, preferences?.exportProject(document.id.value) ?: Properties(),
+            bytes, current.directory
+        )
+        val (copy, copied, settings) = store.import(bytes.toByteArray().inputStream())
+        val name = current.name + " (antes de Claude " +
+            SimpleDateFormat("dd-MM HH:mm", Locale.ROOT).format(Date()) + ")"
+        store.rename(copy.id, name)
+        preferences?.importProject(copied.id.value, settings)
+        listRevision++
+        return name
     }
 
     /** Crea un proyecto desde una copia y lo abre. */

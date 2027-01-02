@@ -7,6 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -36,6 +41,7 @@ fun BimLinkDialog(onClose: () -> Unit) {
     // La clave guardada no se vuelve a mostrar; en blanco se usa la que ya había.
     var key by remember { mutableStateOf("") }
     val saved = remember { BimLink.key(context) != null }
+    LaunchedEffect(Unit) { BimLink.load(context) }
 
     fun connect() {
         val address = BimLinkClient.normalize(server)
@@ -62,7 +68,17 @@ fun BimLinkDialog(onClose: () -> Unit) {
         title = { Text("Conectar con Claude") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Claude podrá ver el proyecto abierto, sin modificarlo.", style = MaterialTheme.typography.bodySmall)
+                Text("Claude podrá ver el proyecto abierto.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Permitir que Claude modifique")
+                        Text(
+                            "Antes guarda una copia; «Deshacer» revierte cada lote.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(BimLink.canModify, { BimLink.allowModify(context, it) }, Modifier.testTag("link-modify"))
+                }
                 OutlinedTextField(
                     server, { server = it }, Modifier.testTag("link-server"),
                     label = { Text("Dirección del servidor") }, singleLine = true, enabled = !BimLink.active
