@@ -46,7 +46,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
@@ -668,26 +667,8 @@ class BimEditorScreenTest {
     fun everyViewIsReachedFromTheTopBarAlsoWithAViewOpen() {
         fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
         composeRule.onNodeWithTag("level-current").performClick()
-        val row = composeRule.onNodeWithText("Estructura Nivel 0").performScrollTo()
-        val found = row.fetchSemanticsNode()
-        val where = "fila=" + found.boundsInRoot + " tamaño=" + found.size + " raíz=" + found.root
-        row.performClick()
-        composeRule.runOnIdle {
-            if (editor().state.openView == null) println("DIAG toque sin efecto " + where)
-        }
-        if (editor().state.openView == null) {
-            row.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            composeRule.runOnIdle {
-                throw AssertionError(
-                    "DIAG " + where + " tras acción semántica=" + editor().state.openView?.viewId +
-                        " mensaje=" + editor().state.message
-                )
-            }
-        }
-        composeRule.runOnIdle {
-            val why = "mensaje=" + editor().state.message + " vistas=" + editor().sheets.views.map { it.id }
-            assertEquals(why, "auto-structure-level-0", editor().state.openView?.viewId)
-        }
+        composeRule.onNodeWithText("Estructura Nivel 0").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals("auto-structure-level-0", editor().state.openView?.viewId) }
         composeRule.onNodeWithTag("view-current").performClick()
         composeRule.onNodeWithText("Alzados").performScrollTo().assertExists()
         composeRule.onNodeWithContentDescription("Acciones de Cimentación").performScrollTo().performClick()

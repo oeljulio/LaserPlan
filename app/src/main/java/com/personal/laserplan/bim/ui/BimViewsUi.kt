@@ -96,7 +96,9 @@ internal fun BimViewsDialog(
     /** Guarda la vista automática la primera vez que se usa. */
     fun ensure(view: BimDrawingView) {
         val current = viewModel.sheets
-        if (current.view(view.id) != view) viewModel.updateSheets(current.withView(view))
+        // «withView» solo cambia las que ya existen: la automática hay que añadirla.
+        if (current.view(view.id) == null) viewModel.updateSheets(current.copy(views = current.views + view))
+        else if (current.view(view.id) != view) viewModel.updateSheets(current.withView(view))
     }
 
     fun open(view: BimDrawingView) {
