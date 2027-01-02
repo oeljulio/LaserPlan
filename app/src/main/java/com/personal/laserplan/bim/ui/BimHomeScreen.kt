@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.personal.laserplan.bim.link.BimLink
 import com.personal.laserplan.bim.project.BimProject
 import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.geometry.persistence.BimNativeFileStore
@@ -66,6 +67,8 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
     var trashOpen by rememberSaveable { mutableStateOf(false) }
     var libraryOpen by rememberSaveable { mutableStateOf(false) }
     if (libraryOpen) BimLibraryManager(projects.library) { libraryOpen = false }
+    var linkOpen by rememberSaveable { mutableStateOf(false) }
+    if (linkOpen) BimLinkDialog { linkOpen = false }
     // Recientes primero, como en la pantalla de inicio de otros programas BIM.
     val others = remember(current, projects.notice, projects.listRevision) {
         projects.list().filter { it.id != current }
@@ -123,6 +126,10 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
 
         OutlinedButton(onClick = { libraryOpen = true }, modifier = touch.fillMaxWidth().testTag("home-library")) {
             Text("Biblioteca de tipos")
+        }
+
+        OutlinedButton(onClick = { linkOpen = true }, modifier = touch.fillMaxWidth().testTag("home-claude")) {
+            Text(if (BimLink.active) "● Claude conectado" else "Conectar con Claude")
         }
 
         projects.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
