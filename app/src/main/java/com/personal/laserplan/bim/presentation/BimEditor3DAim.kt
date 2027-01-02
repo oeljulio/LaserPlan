@@ -27,12 +27,14 @@ fun BimEditorViewModel.aimOpeningAt(hit: BimPickHit?) {
  * de ejes, esquinas y alineaciones que en planta. Nulo borra la muestra.
  */
 fun BimEditorViewModel.aimColumnAt(point: BimPoint2?, toleranceMm: Double) {
-    if (state.activeTool == BimEditorTool.COLUMN) previewTool(point, toleranceMm)
+    if (state.activeTool == BimEditorTool.COLUMN || state.activeTool == BimEditorTool.OBJECT) {
+        previewTool(point, toleranceMm)
+    }
 }
 
 /** Pone el pilar en [point], o selecciona el que ya hay ahí, como un toque en planta. */
 fun BimEditorViewModel.placeColumnAt(point: BimPoint2, toleranceMm: Double) {
-    if (state.activeTool != BimEditorTool.COLUMN) return
+    if (state.activeTool != BimEditorTool.COLUMN && state.activeTool != BimEditorTool.OBJECT) return
     previewTool(null, toleranceMm)
     onCanvasTap(point, toleranceMm)
 }

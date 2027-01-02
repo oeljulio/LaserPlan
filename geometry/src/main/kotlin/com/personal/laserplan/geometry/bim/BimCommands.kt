@@ -176,6 +176,8 @@ object BimCommandProcessor {
         if (commands.isEmpty() && !restoring) throw BimModelException("Un comando vacío no crea una revisión.")
         val draft = Draft(document)
         for (item in commands) draft.apply(item, restoring)
+        // Lo apoyado en un muro va con él; al deshacer ya vuelve con el estado anterior.
+        if (!restoring) draft.followWalls()
 
         val currentSources = BimNumericParameterIds.sourceValues(draft.document(emptyProvenance = true))
         val originalSources = BimNumericParameterIds.sourceValues(document)
@@ -392,6 +394,8 @@ object BimCommandProcessor {
             site = site,
             objectDefinitions = objectDefinitions
         )
+
+        fun followWalls() = BimObjectHosting.follow(source, walls, nodes, elements)
 
         fun apply(item: BimCommand, restoring: Boolean) {
             when (item) {

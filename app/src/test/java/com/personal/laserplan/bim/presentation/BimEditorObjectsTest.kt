@@ -83,4 +83,15 @@ class BimEditorObjectsTest {
         assertEquals(2, editor.state.document.objectDefinitions().size)
         assertNotNull(editor.objectLibrary().firstOrNull { it.heightMm == 700.0 })
     }
+
+    @Test
+    fun desdeElTresDSePoneDondeSeApunta() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.OBJECT)
+        editor.chooseObject("cat:mesa")
+        editor.aimColumnAt(BimPoint2(2000.0, 500.0), 100.0)
+        assertNotNull(editor.state.previewGhost)
+        editor.placeColumnAt(BimPoint2(2000.0, 500.0), 100.0)
+        assertEquals(BimPoint2(2000.0, 500.0), editor.objects().single().location)
+    }
 }

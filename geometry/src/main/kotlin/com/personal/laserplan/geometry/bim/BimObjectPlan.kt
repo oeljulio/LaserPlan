@@ -13,14 +13,20 @@ object BimObjectPlan {
 
     /** Aristas vistas desde arriba: las de cada pieza menos lo que tapan las que están más altas. */
     fun lines(element: BimObject): List<Pair<BimPoint2, BimPoint2>> {
-        val solids = BimObjects.solids(element)
-        fun coordinates(ring: List<BimPoint2>) =
-            (ring + ring.first()).map { Coordinate(it.xMm, it.yMm) }.toTypedArray()
-        val areas = solids.map { factory.createPolygon(coordinates(it.ring)) }
+        // La planta de cada pieza es la sombra de sus caras que miran arriba, ya con sus huecos.
+        val shapes = BimObjects.solids(element).mapNotNull { solid ->
+            val faces = solid.triangles.chunked(3).mapNotNull { (a, b, c) ->
+                val up = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                if (up <= 1.0) null else factory.createPolygon(
+                    arrayOf(a, b, c, a).map { Coordinate(round(it.xMm), round(it.yMm)) }.toTypedArray()
+                )
+            }
+            if (faces.isEmpty()) null else UnaryUnionOp.union(faces) to solid.triangles.maxOf { it.zMm }
+        }
         val result = LinkedHashSet<Pair<BimPoint2, BimPoint2>>()
-        solids.forEachIndexed { index, solid ->
-            var line: Geometry = factory.createLineString(coordinates(solid.ring))
-            val above = areas.filterIndexed { other, _ -> solids[other].topMm > solid.topMm + TOLERANCE_MM }
+        shapes.forEach { (area, top) ->
+            var line: Geometry = area.boundary
+            val above = shapes.filter { it.second > top + TOLERANCE_MM }.map { it.first }
             if (above.isNotEmpty()) {
                 // Un poco mayor, para tapar también las aristas que coinciden.
                 line = line.difference(UnaryUnionOp.union(above).buffer(TOLERANCE_MM))
@@ -36,4 +42,6 @@ object BimObjectPlan {
         }
         return result.toList()
     }
+
+    private fun round(value: Double) = Math.round(value * 100.0) / 100.0
 }

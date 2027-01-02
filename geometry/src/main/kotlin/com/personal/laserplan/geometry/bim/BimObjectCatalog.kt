@@ -16,6 +16,11 @@ object BimObjectCatalog {
     private fun round(name: String, x: BimSpan, y: BimSpan, z: BimSpan, finish: BimPartFinish) =
         BimObjectPart(name, BimPartShape.CYLINDER, x, y, z, finish)
 
+    /** Hueco de caja o cilindro: vacía las piezas que van antes. */
+    private fun hollow(
+        name: String, x: BimSpan, y: BimSpan, z: BimSpan, shape: BimPartShape = BimPartShape.CYLINDER
+    ) = BimObjectPart(name, shape, x, y, z, BimPartFinish.CERAMIC, void = true)
+
     private fun define(
         id: String, name: String, category: BimObjectCategory, mount: BimObjectMount,
         width: Int, depth: Int, height: Int, parts: List<BimObjectPart>,
@@ -49,6 +54,13 @@ object BimObjectCatalog {
         box("Colcha", fill(15, 15), fill(750, 15), from(540, 20), BimPartFinish.FABRIC)
     ) + pillows
 
+    /** Interior de bañera: recto en la zona del grifo y redondeado en la cabecera. */
+    private val tub = listOf(
+        BimProfilePoint(0.0, 0.12), BimProfilePoint(0.06, 0.0), BimProfilePoint(0.7, 0.0),
+        BimProfilePoint(1.0, 0.5, smooth = true), BimProfilePoint(0.7, 1.0), BimProfilePoint(0.06, 1.0),
+        BimProfilePoint(0.0, 0.88)
+    )
+
     val all: List<BimObjectDefinition> by lazy {
         val bathroom = BimObjectCategory.BATHROOM
         val kitchen = BimObjectCategory.KITCHEN
@@ -61,41 +73,46 @@ object BimObjectCatalog {
                 round("Pie", mid(0, 240), from(150, 320), from(0, 250), BimPartFinish.CERAMIC),
                 round("Taza", fill(), fill(160, 0), from(250, 150), BimPartFinish.CERAMIC),
                 round("Asiento", fill(10, 10), fill(190, 10), from(400, 25), BimPartFinish.WHITE),
-                round("Hueco", fill(80, 80), fill(270, 80), from(425, 2), BimPartFinish.WATER)
+                hollow("Hueco de la taza", fill(75, 75), fill(265, 75), from(270, 160))
             )),
             define("bide", "Bidé", bathroom, wall, 360, 560, 400, listOf(
                 round("Pie", mid(0, 240), from(60, 320), from(0, 250), BimPartFinish.CERAMIC),
                 round("Taza", fill(), fill(), from(250, 150), BimPartFinish.CERAMIC),
-                round("Seno", fill(60, 60), fill(130, 60), to(-2, 2), BimPartFinish.WATER),
+                hollow("Seno", fill(60, 60), fill(130, 60), to(0, 100)),
                 round("Grifo", mid(0, 40), from(60, 40), to(-90, 90), BimPartFinish.METAL)
             )),
             define("lavabo", "Lavabo", bathroom, wall, 600, 460, 150, listOf(
-                box("Seno exterior", fill(), fill(), fill(0, 0), BimPartFinish.CERAMIC),
-                round("Seno", fill(70, 70), fill(110, 50), to(-2, 2), BimPartFinish.WATER),
+                box("Lavabo", fill(), fill(), fill(), BimPartFinish.CERAMIC),
+                hollow("Seno", fill(70, 70), fill(110, 50), to(0, 120)),
                 round("Grifo", mid(0, 40), from(40, 40), to(-140, 140), BimPartFinish.METAL)
             ), elevation = 700, types = listOf(Triple(500, 420, 150), Triple(600, 460, 150), Triple(800, 460, 150))),
             define("lavabo-mueble", "Lavabo con mueble", bathroom, wall, 800, 460, 850, listOf(
                 box("Patas", fill(40, 40), fill(40, 60), from(0, 250), BimPartFinish.METAL),
                 box("Mueble", fill(), fill(0, 10), fill(250, 120), BimPartFinish.WOOD),
                 box("Encimera con lavabo", fill(), fill(), to(0, 120), BimPartFinish.CERAMIC),
-                round("Seno", mid(0, 500), fill(110, 50), to(-2, 2), BimPartFinish.WATER),
+                hollow("Seno", mid(0, 500), fill(110, 50), to(0, 100)),
                 round("Grifo", mid(0, 40), from(40, 40), to(-140, 140), BimPartFinish.METAL)
             ), types = listOf(Triple(600, 460, 850), Triple(800, 460, 850), Triple(1000, 460, 850))),
             define("plato-ducha", "Plato de ducha", bathroom, wall, 1200, 800, 40, listOf(
                 box("Plato", fill(), fill(), fill(), BimPartFinish.CERAMIC),
-                box("Zona de uso", fill(40, 40), fill(40, 40), to(-2, 2), BimPartFinish.WATER),
-                round("Desagüe", from(120, 90), mid(0, 90), to(-4, 2), BimPartFinish.METAL)
+                hollow("Zona de uso", fill(40, 40), fill(40, 40), to(0, 20), BimPartShape.BOX),
+                round("Desagüe", from(120, 90), mid(0, 90), from(18, 4), BimPartFinish.METAL)
             ), types = listOf(Triple(800, 800, 40), Triple(1000, 800, 40), Triple(1200, 800, 40), Triple(1400, 800, 40))),
             define("banera", "Bañera", bathroom, wall, 1700, 700, 560, listOf(
                 box("Vaso", fill(), fill(), fill(), BimPartFinish.CERAMIC),
-                round("Interior", fill(80, 80), fill(80, 80), to(-2, 2), BimPartFinish.WATER),
-                round("Grifo", from(25, 40), mid(0, 40), to(-100, 100), BimPartFinish.METAL)
+                BimObjectPart(
+                    "Interior", BimPartShape.PROFILE, fill(70, 70), fill(70, 70), to(0, 420),
+                    BimPartFinish.CERAMIC, void = true, profile = tub
+                ),
+                round("Grifo", from(20, 40), mid(0, 40), to(-100, 100), BimPartFinish.METAL)
             ), types = listOf(Triple(1500, 700, 560), Triple(1600, 700, 560), Triple(1700, 750, 560))),
             define("mueble-bajo", "Mueble bajo", kitchen, wall, 600, 600, 900, baseUnit(emptyList()),
                 types = listOf(Triple(400, 600, 900), Triple(600, 600, 900), Triple(900, 600, 900))),
             define("fregadero", "Mueble fregadero", kitchen, wall, 800, 600, 900, baseUnit(listOf(
-                box("Seno", mid(0, 500), from(110, 400), to(-2, 2), BimPartFinish.METAL),
-                box("Hueco del seno", mid(0, 440), from(140, 340), to(-4, 2), BimPartFinish.WATER),
+                // El seno: una cubeta metálica dentro del hueco de la encimera.
+                hollow("Hueco de la encimera", mid(0, 500), from(110, 400), to(0, 180), BimPartShape.BOX),
+                box("Cubeta", mid(0, 500), from(110, 400), to(2, 180), BimPartFinish.METAL),
+                hollow("Interior de la cubeta", mid(0, 440), from(140, 340), to(0, 170), BimPartShape.BOX),
                 round("Grifo", mid(0, 40), from(50, 40), to(-250, 250), BimPartFinish.METAL)
             )), types = listOf(Triple(600, 600, 900), Triple(800, 600, 900), Triple(1200, 600, 900))),
             define("placa", "Mueble con placa", kitchen, wall, 600, 600, 900, baseUnit(listOf(
@@ -125,7 +142,11 @@ object BimObjectCatalog {
             define("lavadora", "Lavadora", kitchen, wall, 600, 600, 850, listOf(
                 box("Cuerpo", fill(), fill(0, 20), fill(), BimPartFinish.WHITE),
                 box("Panel", fill(), to(0, 20), to(0, 120), BimPartFinish.METAL),
-                box("Puerta", mid(0, 320), to(0, 20), from(180, 320), BimPartFinish.GLASS)
+                round("Aro de la puerta", mid(0, 380), to(0, 20), from(160, 380), BimPartFinish.METAL)
+                    .copy(shape = BimPartShape.CYLINDER_Y),
+                hollow("Hueco del ojo", mid(0, 280), to(0, 15), from(210, 280), BimPartShape.CYLINDER_Y),
+                round("Vidrio", mid(0, 280), to(5, 12), from(210, 280), BimPartFinish.GLASS)
+                    .copy(shape = BimPartShape.CYLINDER_Y)
             )),
             define("cama", "Cama doble", furniture, wall, 1500, 2000, 900, bed(listOf(
                 box("Almohada izquierda", from(100, 550), from(140, 350), from(540, 90), BimPartFinish.FABRIC),

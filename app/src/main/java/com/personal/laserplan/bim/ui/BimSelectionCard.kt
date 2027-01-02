@@ -296,7 +296,12 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         Measure("Hueco abajo", element.bottomGapMm) { e, v -> (e as BimGate).copy(bottomGapMm = v) },
         Measure("Sobre planta", element.baseOffsetMm) { e, v -> (e as BimGate).copy(baseOffsetMm = v) }
     )
-    is BimObject -> listOf(
+    is BimObject -> element.definition.parameters.map { parameter ->
+        Measure(parameter.name, element.values[parameter.name] ?: parameter.valueMm) { e, v ->
+            val piece = e as BimObject
+            piece.copy(values = piece.values + (parameter.name to v))
+        }
+    } + listOf(
         Measure("Ancho", element.widthMm) { e, v -> (e as BimObject).copy(widthMm = v) },
         Measure("Fondo", element.depthMm) { e, v -> (e as BimObject).copy(depthMm = v) },
         Measure("Alto", element.heightMm) { e, v -> (e as BimObject).copy(heightMm = v) },

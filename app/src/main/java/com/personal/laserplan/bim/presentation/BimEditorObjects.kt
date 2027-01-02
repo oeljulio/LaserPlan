@@ -63,7 +63,9 @@ internal fun BimEditorViewModel.placeObject(point: BimPoint2, toleranceMm: Doubl
 
 /** Aplica las medidas de un tipo a un objeto colocado. */
 fun BimEditorViewModel.applyObjectType(element: BimObject, type: BimObjectType) {
-    updateElement(element.copy(widthMm = type.widthMm, depthMm = type.depthMm, heightMm = type.heightMm))
+    updateElement(element.copy(
+        widthMm = type.widthMm, depthMm = type.depthMm, heightMm = type.heightMm, values = type.values
+    ))
 }
 
 /** Abre el editor con un objeto nuevo de una sola caja. */

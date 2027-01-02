@@ -1,5 +1,7 @@
 package com.personal.laserplan.geometry.persistence
 
+import com.personal.laserplan.geometry.bim.BimProfilePoint
+import com.personal.laserplan.geometry.bim.BimParameter
 import com.personal.laserplan.geometry.bim.BimSpan
 import com.personal.laserplan.geometry.bim.BimObjectType
 import com.personal.laserplan.geometry.bim.BimObjectPart
@@ -1329,7 +1331,13 @@ object BimNativeCodec {
     }
 
     private fun encodeDefinition(value: BimObjectDefinition): LinkedHashMap<String, Any?> {
-        fun span(span: BimSpan) = linkedMapOf<String, Any?>("anchor" to span.anchor.name, "a" to span.a, "b" to span.b)
+        fun span(span: BimSpan) = linkedMapOf<String, Any?>("anchor" to span.anchor.name, "a" to span.a, "b" to span.b).also {
+            span.aFormula?.let { text -> it["aFormula"] = text }
+            span.bFormula?.let { text -> it["bFormula"] = text }
+        }
+        fun named(values: Map<String, Double>) = values.entries.sortedBy { it.key }.map {
+            linkedMapOf<String, Any?>("name" to it.key, "valueMm" to it.value)
+        }
         return linkedMapOf(
             "id" to value.id, "name" to value.name, "category" to value.category.name,
             "mount" to value.mount.name, "widthMm" to value.widthMm, "depthMm" to value.depthMm,
@@ -1338,15 +1346,34 @@ object BimNativeCodec {
                 linkedMapOf<String, Any?>(
                     "name" to it.name, "shape" to it.shape.name, "x" to span(it.x), "y" to span(it.y),
                     "z" to span(it.z), "finish" to it.finish.name
-                )
+                ).also { map ->
+                    if (it.void) map["void"] = true
+                    if (it.profile.isNotEmpty()) map["profile"] = it.profile.map { p ->
+                        linkedMapOf<String, Any?>("u" to p.u, "v" to p.v, "smooth" to p.smooth)
+                    }
+                }
             },
             "types" to value.types.map {
                 linkedMapOf<String, Any?>(
                     "name" to it.name, "widthMm" to it.widthMm, "depthMm" to it.depthMm, "heightMm" to it.heightMm
-                )
+                ).also { map -> if (it.values.isNotEmpty()) map["values"] = named(it.values) }
             }
-        )
+        ).also { map ->
+            if (value.parameters.isNotEmpty()) {
+                map["parameters"] = value.parameters.map {
+                    linkedMapOf<String, Any?>("name" to it.name, "valueMm" to it.valueMm)
+                }
+            }
+        }
     }
+
+    private fun decodeNamed(item: Map<String, Any?>, key: String, path: String): List<Pair<String, Double>> =
+        if (key !in item) emptyList() else array(item, key, path).mapIndexed { index, raw ->
+            val at = path + "." + key + "[" + index + "]"
+            val map = objectValue(raw, at)
+            exactKeys(map, setOf("name", "valueMm"), at)
+            string(map, "name", at) to number(map, "valueMm", at)
+        }
 
     private inline fun <reified T : Enum<T>> constant(item: Map<String, Any?>, key: String, path: String): T {
         val text = string(item, key, path)
@@ -1358,34 +1385,45 @@ object BimNativeCodec {
         val item = objectValue(raw, path)
         exactKeys(item, setOf(
             "id", "name", "category", "mount", "widthMm", "depthMm", "heightMm", "elevationMm", "parts", "types"
-        ), path)
+        ) + setOf("parameters").filter { it in item }, path)
         val parts = array(item, "parts", path).mapIndexed { index, value ->
             val at = path + ".parts[" + index + "]"
             val part = objectValue(value, at)
-            exactKeys(part, setOf("name", "shape", "x", "y", "z", "finish"), at)
+            exactKeys(part, setOf("name", "shape", "x", "y", "z", "finish") +
+                setOf("void", "profile").filter { it in part }, at)
             fun span(key: String): BimSpan {
                 val map = objectValue(part[key], at + "." + key)
-                exactKeys(map, setOf("anchor", "a", "b"), at + "." + key)
-                return BimSpan(constant(map, "anchor", at), number(map, "a", at), number(map, "b", at))
+                exactKeys(map, setOf("anchor", "a", "b") + setOf("aFormula", "bFormula").filter { it in map }, at + "." + key)
+                return BimSpan(
+                    constant(map, "anchor", at), number(map, "a", at), number(map, "b", at),
+                    nullableString(map["aFormula"], at + ".aFormula"), nullableString(map["bFormula"], at + ".bFormula")
+                )
             }
             BimObjectPart(
                 string(part, "name", at), constant(part, "shape", at), span("x"), span("y"), span("z"),
-                constant(part, "finish", at)
+                constant(part, "finish", at), part["void"] == true,
+                if ("profile" !in part) emptyList() else array(part, "profile", at).mapIndexed { i, raw2 ->
+                    val where = at + ".profile[" + i + "]"
+                    val map = objectValue(raw2, where)
+                    exactKeys(map, setOf("u", "v", "smooth"), where)
+                    BimProfilePoint(number(map, "u", where), number(map, "v", where), map["smooth"] == true)
+                }
             )
         }
         val types = array(item, "types", path).mapIndexed { index, value ->
             val at = path + ".types[" + index + "]"
             val type = objectValue(value, at)
-            exactKeys(type, setOf("name", "widthMm", "depthMm", "heightMm"), at)
+            exactKeys(type, setOf("name", "widthMm", "depthMm", "heightMm") + setOf("values").filter { it in type }, at)
             BimObjectType(
                 string(type, "name", at), number(type, "widthMm", at), number(type, "depthMm", at),
-                number(type, "heightMm", at)
+                number(type, "heightMm", at), decodeNamed(type, "values", at).toMap()
             )
         }
         return BimObjectDefinition(
             string(item, "id", path), string(item, "name", path), constant(item, "category", path),
             constant(item, "mount", path), number(item, "widthMm", path), number(item, "depthMm", path),
-            number(item, "heightMm", path), number(item, "elevationMm", path), parts, types
+            number(item, "heightMm", path), number(item, "elevationMm", path), parts, types,
+            decodeNamed(item, "parameters", path).map { BimParameter(it.first, it.second) }
         )
     }
 
@@ -1496,7 +1534,11 @@ object BimNativeCodec {
                 "definitionId" to element.definition.id, "rotationDeg" to element.rotationDeg,
                 "widthMm" to element.widthMm, "depthMm" to element.depthMm, "heightMm" to element.heightMm,
                 "elevationMm" to element.elevationMm
-            ))
+            )).also {
+                if (element.values.isNotEmpty()) map["values"] = element.values.entries.sortedBy { it.key }.map {
+                    linkedMapOf<String, Any?>("name" to it.key, "valueMm" to it.value)
+                }
+            }
             is BimGate -> map.putAll(linkedMapOf<String, Any?>(
                 "endXMm" to element.end.xMm, "endYMm" to element.end.yMm, "heightMm" to element.heightMm,
                 "baseOffsetMm" to element.baseOffsetMm, "bottomGapMm" to element.bottomGapMm,
@@ -1662,6 +1704,7 @@ object BimNativeCodec {
             "object" -> setOf("definitionId", "rotationDeg", "widthMm", "depthMm", "heightMm", "elevationMm")
             else -> throw BimModelException("Elemento desconocido en " + path + ".")
         }
+        val named = if (kind == "object") setOf("values").filter { it in item }.toSet() else emptySet()
         val opening = if (kind == "stair" && "headroomMm" in item) STAIR_OPENING_KEYS else emptySet()
         val rules = if (kind == "stair" && "autoSteps" in item) setOf("autoSteps", "restrictedUse") else emptySet()
         val outline = when {
@@ -1677,7 +1720,7 @@ object BimNativeCodec {
             kind == "beam" -> setOf("startTopMm", "endTopMm", "offsetMm", "typeId").filter { it in item }.toSet()
             else -> emptySet()
         }
-        exactKeys(item, own + opening + rules + outline + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
+        exactKeys(item, own + opening + rules + outline + named + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
         val id = BimBuildingId(string(item, "id", path))
         val name = string(item, "name", path)
         val level = BimLevelId(string(item, "levelId", path))
@@ -1690,7 +1733,8 @@ object BimNativeCodec {
                 ?: throw BimNativeFormatException(path + " usa un objeto que no está en el proyecto.")
             return BimObject(
                 id, name, level, at, value("rotationDeg"), definition,
-                value("widthMm"), value("depthMm"), value("heightMm"), value("elevationMm")
+                value("widthMm"), value("depthMm"), value("heightMm"), value("elevationMm"),
+                decodeNamed(item, "values", path).toMap()
             )
         }
         return when (kind) {

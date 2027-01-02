@@ -1318,7 +1318,11 @@ object BimDocumentValidator {
                     else (document.elementStore[element.stairId] as? BimStair)?.levelId == element.levelId
                 is BimObject -> element.rotationDeg.isFinite() && element.elevationMm.isFinite() &&
                     element.elevationMm in -BimObjects.MAX_MM..BimObjects.MAX_MM &&
-                    BimObjects.problem(element.definition, element.widthMm, element.depthMm, element.heightMm) == null
+                    element.values.all { (name, value) ->
+                        value.isFinite() && element.definition.parameters.any { it.name == name }
+                    } && BimObjects.problem(
+                        element.definition, element.widthMm, element.depthMm, element.heightMm, element.values
+                    ) == null
                 is BimCeiling -> (element.heightMm == null || element.heightMm in 1500.0..6000.0) &&
                     element.boardMm in 6.0..40.0 && element.trapdoors.size <= 10 &&
                     (element.outline.isEmpty() || element.outline.size >= 3) &&

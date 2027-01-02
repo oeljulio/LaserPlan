@@ -537,12 +537,13 @@ object BimSceneBuilder {
                 // Un objeto da una malla por acabado, para que cada pieza tenga su color.
                 if (element is BimObject) {
                     val base = level.elevationMm
+                    fun raised(p: BimPoint3) = BimPoint3(p.xMm, p.yMm, p.zMm + base)
                     BimObjects.solids(element).groupBy { it.finish }.forEach { (finish, parts) ->
-                        val faces = ArrayList<BimPoint3>()
-                        parts.forEach { part ->
-                            solid(listOf(part.ring), { base + part.bottomMm }, { base + part.topMm }, faces, edges)
+                        val faces = parts.flatMap { it.triangles }.map(::raised)
+                        parts.forEach { part -> edges += part.edges.map(::raised) }
+                        if (faces.isNotEmpty()) {
+                            meshes += BimMesh(element.id.value, BimMeshKind.OBJECT, faces, finish = finish)
                         }
-                        meshes += BimMesh(element.id.value, BimMeshKind.OBJECT, faces, finish = finish)
                     }
                     owners.take(element.id.value, edges, edgesFrom)
                     continue

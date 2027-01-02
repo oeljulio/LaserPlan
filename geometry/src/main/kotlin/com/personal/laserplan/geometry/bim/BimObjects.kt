@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.bim
 
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -11,8 +12,25 @@ enum class BimObjectCategory(val label: String) {
 /** Dónde se coloca: suelto en el suelo o con la trasera contra un muro. */
 enum class BimObjectMount(val label: String) { FLOOR("Exento"), WALL("Contra muro") }
 
-/** Forma de una pieza. El cilindro es vertical y su planta, la elipse que cabe en la pieza. */
-enum class BimPartShape(val label: String) { BOX("Caja"), CYLINDER("Cilindro") }
+/**
+ * Forma de una pieza. [axis] es la dirección en la que se extruye su contorno: 0 a lo
+ * ancho, 1 a lo fondo y 2 en altura.
+ */
+enum class BimPartShape(val label: String, val axis: Int, val round: Boolean = false, val free: Boolean = false) {
+    BOX("Caja", 2),
+    CYLINDER("Cilindro de pie", 2, round = true),
+    CYLINDER_X("Cilindro a lo ancho", 0, round = true),
+    CYLINDER_Y("Cilindro a lo fondo", 1, round = true),
+    PROFILE("Contorno en planta", 2, free = true),
+    PROFILE_FRONT("Contorno de frente", 1, free = true),
+    PROFILE_SIDE("Contorno de lado", 0, free = true)
+}
+
+/** Punto de un contorno libre, de 0 a 1 dentro de la pieza; en los curvos la línea no quiebra. */
+data class BimProfilePoint(val u: Double, val v: Double, val smooth: Boolean = false)
+
+/** Medida propia del objeto, para usarla en las fórmulas. */
+data class BimParameter(val name: String, val valueMm: Double)
 
 /** Acabado de una pieza. Decide su color. */
 enum class BimPartFinish(val label: String, val rgb: Int) {
@@ -33,8 +51,14 @@ enum class BimAnchor {
     STRETCH
 }
 
-/** Posición y tamaño de una pieza en una dirección, sin fórmulas. */
-data class BimSpan(val anchor: BimAnchor, val a: Double, val b: Double) {
+/**
+ * Posición y tamaño de una pieza en una dirección. Cada número puede venir de una fórmula
+ * con las medidas del objeto; entonces la fórmula manda sobre el número.
+ */
+data class BimSpan(
+    val anchor: BimAnchor, val a: Double, val b: Double,
+    val aFormula: String? = null, val bFormula: String? = null
+) {
     /** Principio y final dentro de un objeto que mide [total] en esta dirección. */
     fun range(total: Double): Pair<Double, Double> = when (anchor) {
         BimAnchor.START -> a to a + b
@@ -42,11 +66,16 @@ data class BimSpan(val anchor: BimAnchor, val a: Double, val b: Double) {
         BimAnchor.END -> total - a - b to total - a
         BimAnchor.STRETCH -> a to total - b
     }
+
+    /** El mismo tramo con las fórmulas ya calculadas. */
+    fun resolved(names: Map<String, Double>): BimSpan = if (aFormula == null && bFormula == null) this else BimSpan(
+        anchor, aFormula?.let { BimFormula.evaluate(it, names) } ?: a, bFormula?.let { BimFormula.evaluate(it, names) } ?: b
+    )
 }
 
 /**
  * Pieza de un objeto. [x] va de izquierda a derecha, [y] de la trasera al frente y [z] del
- * suelo del objeto hacia arriba.
+ * suelo del objeto hacia arriba. Un hueco ([void]) vacía las piezas que van antes que él.
  */
 data class BimObjectPart(
     val name: String,
@@ -54,11 +83,17 @@ data class BimObjectPart(
     val x: BimSpan,
     val y: BimSpan,
     val z: BimSpan,
-    val finish: BimPartFinish
+    val finish: BimPartFinish,
+    val void: Boolean = false,
+    /** Puntos del contorno libre; vacío en cajas y cilindros. */
+    val profile: List<BimProfilePoint> = emptyList()
 )
 
 /** Medidas guardadas con nombre, como «Mesa 160». */
-data class BimObjectType(val name: String, val widthMm: Double, val depthMm: Double, val heightMm: Double)
+data class BimObjectType(
+    val name: String, val widthMm: Double, val depthMm: Double, val heightMm: Double,
+    val values: Map<String, Double> = emptyMap()
+)
 
 /** Objeto paramétrico: medidas, piezas ancladas y tipos. Datos, sin código. */
 data class BimObjectDefinition(
@@ -72,7 +107,8 @@ data class BimObjectDefinition(
     /** Altura de su base sobre el suelo al colocarlo. */
     val elevationMm: Double,
     val parts: List<BimObjectPart>,
-    val types: List<BimObjectType> = emptyList()
+    val types: List<BimObjectType> = emptyList(),
+    val parameters: List<BimParameter> = emptyList()
 )
 
 /** Un objeto colocado. Lleva su definición, así el proyecto se abre sin nada más. */
@@ -87,30 +123,26 @@ data class BimObject(
     val widthMm: Double,
     val depthMm: Double,
     val heightMm: Double,
-    val elevationMm: Double
+    val elevationMm: Double,
+    /** Medidas propias que en este objeto se apartan de las de su definición. */
+    val values: Map<String, Double> = emptyMap()
 ) : BimBuildingElement
-
-/** Volumen de una pieza ya resuelto en planta y altura, sobre el suelo de su nivel. */
-data class BimObjectSolid(
-    val ring: List<BimPoint2>,
-    val bottomMm: Double,
-    val topMm: Double,
-    val finish: BimPartFinish,
-    val part: String
-)
 
 /** Cálculo de las piezas de un objeto. */
 object BimObjects {
     const val MIN_MM = 10.0
     const val MAX_MM = 20000.0
     const val MAX_PARTS = 60
-    private const val SIDES = 32
+    const val MAX_POINTS = 40
+    const val MAX_PARAMETERS = 12
+    private val RESERVED = setOf("ancho", "fondo", "alto", "min", "max")
     private const val SNAP_MM = 150.0
 
     /** Motivo por el que [definition] no vale; nulo si vale con las medidas dadas. */
     fun problem(
         definition: BimObjectDefinition, widthMm: Double = definition.widthMm,
-        depthMm: Double = definition.depthMm, heightMm: Double = definition.heightMm
+        depthMm: Double = definition.depthMm, heightMm: Double = definition.heightMm,
+        values: Map<String, Double> = emptyMap()
     ): String? {
         if (definition.id.isBlank() || definition.name.isBlank()) return "El objeto necesita nombre."
         if (definition.parts.isEmpty()) return "El objeto necesita al menos una pieza."
@@ -124,11 +156,31 @@ object BimObjects {
         if (definition.types.map { it.name }.toSet().size != definition.types.size ||
             definition.types.any { it.name.isBlank() }
         ) return "Cada tipo necesita un nombre distinto."
+        val names = definition.parameters.map { it.name.lowercase() }
+        if (definition.parameters.size > MAX_PARAMETERS || names.toSet().size != names.size ||
+            definition.parameters.any { parameter ->
+                !parameter.valueMm.isFinite() || parameter.name.lowercase() in RESERVED ||
+                    parameter.name.firstOrNull()?.isLetter() != true ||
+                    !parameter.name.all { it.isLetterOrDigit() || it == '_' }
+            }
+        ) return "Cada medida propia necesita un nombre distinto, sin espacios."
+        if (definition.parts.all { it.void }) return "Con solo huecos no queda nada."
         for (part in definition.parts) {
+            if (part.shape.free && (part.profile.size !in 3..MAX_POINTS ||
+                    part.profile.any { it.u !in 0.0..1.0 || it.v !in 0.0..1.0 } ||
+                    !simple(BimPartVolumes.curve(part.profile)))
+            ) return "El contorno de «" + part.name + "» se cruza consigo mismo o no vale."
+        }
+        val parts = try {
+            resolved(definition, widthMm, depthMm, heightMm, values)
+        } catch (error: BimModelException) {
+            return error.message
+        }
+        for (part in parts) {
             val sizes = listOf(part.x to widthMm, part.y to depthMm, part.z to heightMm)
             for ((span, total) in sizes) {
                 val (from, to) = span.range(total)
-                if (!from.isFinite() || !to.isFinite() || to - from < 1.0) {
+                if (!from.isFinite() || !to.isFinite() || to - from < 1.0 || abs(from) > MAX_MM || abs(to) > MAX_MM) {
                     return "La pieza «" + part.name + "» no cabe con esas medidas."
                 }
             }
@@ -136,18 +188,45 @@ object BimObjects {
         return null
     }
 
-    /** Contorno de [part] en las coordenadas del objeto: origen en su esquina trasera izquierda. */
-    fun footprint(part: BimObjectPart, widthMm: Double, depthMm: Double): List<BimPoint2> {
-        val (x0, x1) = part.x.range(widthMm)
-        val (y0, y1) = part.y.range(depthMm)
-        if (part.shape == BimPartShape.BOX) {
-            return listOf(BimPoint2(x0, y0), BimPoint2(x1, y0), BimPoint2(x1, y1), BimPoint2(x0, y1))
+    /** Si el contorno encierra área y sus lados no se cruzan. */
+    private fun simple(ring: List<Pair<Double, Double>>): Boolean {
+        val n = ring.size
+        fun side(a: Pair<Double, Double>, b: Pair<Double, Double>, c: Pair<Double, Double>) =
+            (b.first - a.first) * (c.second - a.second) - (b.second - a.second) * (c.first - a.first)
+        for (i in 0 until n) for (j in i + 2 until n) {
+            if (i == 0 && j == n - 1) continue
+            val a = ring[i]
+            val b = ring[i + 1]
+            val c = ring[j]
+            val d = ring[(j + 1) % n]
+            if (side(a, b, c) * side(a, b, d) < -1e-12 && side(c, d, a) * side(c, d, b) < -1e-12) return false
         }
-        val cx = (x0 + x1) / 2.0
-        val cy = (y0 + y1) / 2.0
-        return (0 until SIDES).map {
-            val angle = it * 2.0 * Math.PI / SIDES
-            BimPoint2(cx + cos(angle) * (x1 - x0) / 2.0, cy + sin(angle) * (y1 - y0) / 2.0)
+        val area = ring.indices.sumOf {
+            ring[it].first * ring[(it + 1) % n].second - ring[(it + 1) % n].first * ring[it].second
+        }
+        return abs(area) > 1e-4
+    }
+
+    /** El contorno libre con sus curvas, para dibujarlo mientras se edita. */
+    fun outlinePreview(points: List<BimProfilePoint>): List<BimPoint2> =
+        BimPartVolumes.curve(points).map { BimPoint2(it.first, it.second) }
+
+    /** Las medidas que pueden nombrarse en las fórmulas. */
+    fun names(
+        definition: BimObjectDefinition, widthMm: Double, depthMm: Double, heightMm: Double,
+        values: Map<String, Double>
+    ): Map<String, Double> =
+        definition.parameters.associate { it.name.lowercase() to (values[it.name] ?: it.valueMm) } +
+            mapOf("ancho" to widthMm, "fondo" to depthMm, "alto" to heightMm)
+
+    /** Las piezas con sus fórmulas calculadas. */
+    fun resolved(
+        definition: BimObjectDefinition, widthMm: Double, depthMm: Double, heightMm: Double,
+        values: Map<String, Double> = emptyMap()
+    ): List<BimObjectPart> {
+        val names = names(definition, widthMm, depthMm, heightMm, values)
+        return definition.parts.map {
+            it.copy(x = it.x.resolved(names), y = it.y.resolved(names), z = it.z.resolved(names))
         }
     }
 
@@ -166,13 +245,50 @@ object BimObjects {
         )
     }
 
-    fun solids(element: BimObject): List<BimObjectSolid> = element.definition.parts.map { part ->
-        val (z0, z1) = part.z.range(element.heightMm)
-        BimObjectSolid(
-            // Al pasar al modelo el contorno se refleja: se invierte para seguir en antihorario.
-            footprint(part, element.widthMm, element.depthMm).map { world(element, it) }.asReversed(),
-            element.elevationMm + z0, element.elevationMm + z1, part.finish, part.name
-        )
+    /**
+     * Las piezas de un objeto en sus propias coordenadas, con los huecos quitados. Los huecos
+     * no salen: solo vacían lo que va antes que ellos.
+     */
+    fun localSolids(
+        definition: BimObjectDefinition, widthMm: Double, depthMm: Double, heightMm: Double,
+        values: Map<String, Double> = emptyMap()
+    ): List<BimObjectSolid> {
+        val parts = resolved(definition, widthMm, depthMm, heightMm, values)
+        val volumes = parts.map { BimPartVolumes.volume(it, widthMm, depthMm, heightMm) }
+        fun point(v: BimPartVolumes.Vec) = BimPoint3(v.x, v.y, v.z)
+        return parts.indices.filter { !parts[it].void }.map { index ->
+            val holes = volumes.filterIndexed { other, _ -> other > index && parts[other].void }
+            val (faces, edges) = BimPartVolumes.cut(volumes[index], holes)
+            val triangles = ArrayList<BimPoint3>()
+            faces.forEach { face ->
+                for (i in 1 until face.points.size - 1) {
+                    triangles += point(face.points[0])
+                    triangles += point(face.points[i])
+                    triangles += point(face.points[i + 1])
+                }
+            }
+            BimObjectSolid(
+                triangles, edges.flatMap { listOf(point(it.first), point(it.second)) }, parts[index].finish,
+                parts[index].name, index
+            )
+        }
+    }
+
+    /** Las piezas en planta y altura sobre el suelo de su nivel. */
+    fun solids(element: BimObject): List<BimObjectSolid> {
+        fun placed(p: BimPoint3): BimPoint3 {
+            val at = world(element, BimPoint2(p.xMm, p.yMm))
+            return BimPoint3(at.xMm, at.yMm, p.zMm + element.elevationMm)
+        }
+        return localSolids(
+            element.definition, element.widthMm, element.depthMm, element.heightMm, element.values
+        ).map { solid ->
+            // Al pasar al modelo se refleja: se invierte cada triángulo para que mire afuera.
+            solid.copy(
+                triangles = solid.triangles.chunked(3).flatMap { (a, b, c) -> listOf(placed(a), placed(c), placed(b)) },
+                edges = solid.edges.map(::placed)
+            )
+        }
     }
 
     /** Rectángulo que ocupa en planta. */
@@ -290,7 +406,8 @@ object BimObjects {
                     widthMm = kept(it.widthMm, old?.widthMm, definition.widthMm),
                     depthMm = kept(it.depthMm, old?.depthMm, definition.depthMm),
                     heightMm = kept(it.heightMm, old?.heightMm, definition.heightMm),
-                    elevationMm = kept(it.elevationMm, old?.elevationMm, definition.elevationMm)
+                    elevationMm = kept(it.elevationMm, old?.elevationMm, definition.elevationMm),
+                    values = it.values.filterKeys { name -> definition.parameters.any { p -> p.name == name } }
                 ))
             }
         return BimCommand.Batch(listOf(BimCommand.PutObjectDefinition(definition)) + placed)

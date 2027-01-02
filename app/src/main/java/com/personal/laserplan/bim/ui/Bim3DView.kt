@@ -102,7 +102,7 @@ internal fun Bim3DView(
     val small = state.document.walls().size + state.document.elements().size <= SYNC_SCENE_LIMIT
     val placing = creating &&
         state.activeTool in
-        setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL)
+        setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL, BimEditorTool.OBJECT)
     // Al crear se aparta un momento lo que tapa la planta en la que se trabaja.
     val hidden = remember(state.modelHiddenIds, state.document, state.activeLevelId, placing) {
         if (placing) state.modelHiddenIds + BimCreationView.covering(state.document, state.activeLevelId)

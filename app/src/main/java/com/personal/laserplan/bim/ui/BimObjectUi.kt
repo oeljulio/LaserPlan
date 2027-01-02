@@ -31,8 +31,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import android.graphics.Bitmap
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import com.personal.laserplan.geometry.bim.BimFormula
+import com.personal.laserplan.geometry.bim.BimParameter
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimProfilePoint
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -66,6 +85,10 @@ import com.personal.laserplan.geometry.bim.BimSpan
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val SQUARE = listOf(
+    BimProfilePoint(0.0, 0.0), BimProfilePoint(1.0, 0.0), BimProfilePoint(1.0, 1.0), BimProfilePoint(0.0, 1.0)
+)
+
 /** Biblioteca de la herramienta Objeto: familia, objeto y acceso al editor. */
 @Composable
 internal fun BimObjectPicker(state: BimEditorUiState, viewModel: BimEditorViewModel) {
@@ -96,7 +119,8 @@ internal fun BimObjectActions(element: BimObject, viewModel: BimEditorViewModel)
     val types = element.definition.types
     if (types.isNotEmpty()) {
         val current = types.firstOrNull {
-            it.widthMm == element.widthMm && it.depthMm == element.depthMm && it.heightMm == element.heightMm
+            it.widthMm == element.widthMm && it.depthMm == element.depthMm && it.heightMm == element.heightMm &&
+                it.values == element.values
         }
         BimCardType(types.map<BimObjectType, Pair<String?, String>> { it.name to it.name }, current?.name) { name ->
             types.firstOrNull { it.name == name }?.let { viewModel.applyObjectType(element, it) }
@@ -160,6 +184,7 @@ internal fun BimObjectEditor(
     val index = selected.coerceIn(0, draft.parts.lastIndex)
     val part = draft.parts[index]
     val problem = BimObjects.problem(draft)
+    val names = BimObjects.names(draft, draft.widthMm, draft.depthMm, draft.heightMm, emptyMap())
     fun change(definition: BimObjectDefinition) = viewModel.changeObjectDraft(definition)
     fun changePart(new: BimObjectPart) =
         change(draft.copy(parts = draft.parts.mapIndexed { i, it -> if (i == index) new else it }))
@@ -260,11 +285,24 @@ internal fun BimObjectEditor(
                     ChipRow {
                         BimPartShape.values().forEach {
                             Chip(it.label, it == part.shape, "object-shape-" + it.name) {
-                                changePart(part.copy(shape = it))
+                                // Un contorno nuevo empieza como un rectángulo, para retocarlo.
+                                changePart(part.copy(
+                                    shape = it,
+                                    profile = if (!it.free) emptyList() else part.profile.ifEmpty { SQUARE }
+                                ))
                             }
                         }
                     }
                     ChipRow {
+                        Chip("Sólido", !part.void, "object-solid") { changePart(part.copy(void = false)) }
+                        Chip("Hueco", part.void, "object-void") { changePart(part.copy(void = true)) }
+                    }
+                    if (part.void) Text(
+                        "Un hueco vacía las piezas que están antes que él en la lista.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (part.shape.free) ProfilePad(part.profile) { changePart(part.copy(profile = it)) }
+                    if (!part.void) ChipRow {
                         BimPartFinish.values().forEach {
                             Chip(it.label, it == part.finish, "object-finish-" + it.name) {
                                 changePart(part.copy(finish = it))
@@ -299,14 +337,41 @@ internal fun BimObjectEditor(
                         }
                         val second = if (stretch) "Margen " + anchorLabel(axis, BimAnchor.END).lowercase()
                         else listOf("Ancho", "Fondo", "Alto")[axis]
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Millimetres(first, span.a, "object-a-$axis", Modifier.weight(1f)) {
-                                put(span.copy(a = it))
+                        val solved = runCatching { span.resolved(names) }.getOrDefault(span)
+                        SpanField(
+                            first, span.a, span.aFormula, solved.a, "object-a-$axis", names, Modifier.fillMaxWidth()
+                        ) { number, formula -> put(span.copy(a = number, aFormula = formula)) }
+                        SpanField(
+                            second, span.b, span.bFormula, solved.b, "object-b-$axis", names, Modifier.fillMaxWidth()
+                        ) { number, formula -> put(span.copy(b = number, bFormula = formula)) }
+                    }
+                    Text("Medidas propias (para las fórmulas)", style = MaterialTheme.typography.titleSmall)
+                    draft.parameters.forEachIndexed { number, parameter ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Millimetres(parameter.name, parameter.valueMm, "object-parameter-$number", Modifier.weight(1f)) {
+                                change(draft.copy(parameters = draft.parameters.mapIndexed { i, old ->
+                                    if (i == number) old.copy(valueMm = it) else old
+                                }))
                             }
-                            Millimetres(second, span.b, "object-b-$axis", Modifier.weight(1f)) {
-                                put(span.copy(b = it))
-                            }
+                            TextButton(onClick = {
+                                change(draft.copy(parameters = draft.parameters.filterIndexed { i, _ -> i != number }))
+                            }) { Text("Quitar") }
                         }
+                    }
+                    var parameterName by remember { mutableStateOf("") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            parameterName, { parameterName = it.filter { c -> c.isLetterOrDigit() || c == '_' } },
+                            label = { Text("Nombre, p. ej. espesor") }, singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("object-parameter-name")
+                        )
+                        TextButton(
+                            onClick = {
+                                change(draft.copy(parameters = draft.parameters + BimParameter(parameterName, 20.0)))
+                                parameterName = ""
+                            },
+                            enabled = parameterName.isNotEmpty(), modifier = Modifier.testTag("object-parameter-add")
+                        ) { Text("Añadir") }
                     }
                     Text("Tipos (medidas guardadas)", style = MaterialTheme.typography.titleSmall)
                     ChipRow {
@@ -314,7 +379,10 @@ internal fun BimObjectEditor(
                             Chip(type.name, type.widthMm == draft.widthMm && type.depthMm == draft.depthMm &&
                                 type.heightMm == draft.heightMm, "object-type-" + type.name) {
                                 change(draft.copy(
-                                    widthMm = type.widthMm, depthMm = type.depthMm, heightMm = type.heightMm
+                                    widthMm = type.widthMm, depthMm = type.depthMm, heightMm = type.heightMm,
+                                    parameters = draft.parameters.map {
+                                        it.copy(valueMm = type.values[it.name] ?: it.valueMm)
+                                    }
                                 ))
                             }
                         }
@@ -326,7 +394,10 @@ internal fun BimObjectEditor(
                         BimCardAction(if (saved) "Quitar tipo $name" else "Guardar tipo $name", "object-add-type") {
                             change(draft.copy(
                                 types = if (saved) draft.types.filter { it.name != name }
-                                else draft.types + BimObjectType(name, draft.widthMm, draft.depthMm, draft.heightMm)
+                                else draft.types + BimObjectType(
+                                    name, draft.widthMm, draft.depthMm, draft.heightMm,
+                                    draft.parameters.associate { it.name to it.valueMm }
+                                )
                             ))
                         }
                     }
@@ -355,16 +426,21 @@ internal fun BimObjectEditor(
 }
 
 /**
- * Vista en volumen para editar: se gira arrastrando. Es un dibujo sencillo, de atrás hacia
- * delante; la vista 3D del proyecto es la exacta.
+ * Vista en volumen para editar: se gira arrastrando. Usa las mismas piezas que el proyecto,
+ * con sus huecos, y decide punto a punto qué queda delante.
  */
 @Composable
 private fun BimObjectPreview(draft: BimObjectDefinition, selected: Int, modifier: Modifier) {
     var turn by remember { mutableStateOf(0.6f) }
     var tilt by remember { mutableStateOf(0.55f) }
-    val accent = MaterialTheme.colorScheme.primary
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val accent = MaterialTheme.colorScheme.primary.toArgb()
+    val image = remember(draft, selected, turn, tilt, size) {
+        if (size.width < 4 || size.height < 4 || BimObjects.problem(draft) != null) null
+        else picture(draft, selected, turn.toDouble(), tilt.toDouble(), size.width / 2, size.height / 2, accent)
+    }
     Canvas(
-        modifier.testTag("object-preview").pointerInput(Unit) {
+        modifier.testTag("object-preview").onSizeChanged { size = it }.pointerInput(Unit) {
             detectDragGestures { change, drag ->
                 change.consume()
                 turn += drag.x / 150f
@@ -372,72 +448,253 @@ private fun BimObjectPreview(draft: BimObjectDefinition, selected: Int, modifier
             }
         }
     ) {
-        if (BimObjects.problem(draft) != null) return@Canvas
-        val w = draft.widthMm
-        val d = draft.depthMm
-        val h = draft.heightMm
-        /** Punto del objeto visto en pantalla: x, y y lo lejos que queda. */
-        fun view(x: Double, y: Double, z: Double): Triple<Double, Double, Double> {
-            // El frente (y = fondo) mira al observador cuando no se ha girado.
-            val px = x - w / 2.0
-            val py = d / 2.0 - y
-            val rx = px * cos(turn.toDouble()) - py * sin(turn.toDouble())
-            val ry = px * sin(turn.toDouble()) + py * cos(turn.toDouble())
-            val pz = z - h / 2.0
-            return Triple(
-                rx, -(pz * cos(tilt.toDouble()) + ry * sin(tilt.toDouble())),
-                ry * cos(tilt.toDouble()) - pz * sin(tilt.toDouble())
-            )
+        image?.let {
+            drawImage(it, dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()))
         }
-        val reach = maxOf(w, d, h).coerceAtLeast(1.0)
-        val scale = minOf(size.width, size.height) / (reach * 1.35)
-        class Face(val points: List<Offset>, val depth: Double, val color: Color, val part: Int)
-        val faces = ArrayList<Face>()
-        draft.parts.forEachIndexed { number, part ->
-            val ring = BimObjects.footprint(part, w, d)
-            val (z0, z1) = part.z.range(h)
-            fun face(corners: List<Triple<Double, Double, Double>>, light: Float) {
-                val seen = corners.map { view(it.first, it.second, it.third) }
-                val rgb = part.finish.rgb
-                faces += Face(
-                    seen.map {
-                        Offset(
-                            (size.width / 2 + it.first * scale).toFloat(),
-                            (size.height / 2 + it.second * scale).toFloat()
-                        )
-                    },
-                    seen.sumOf { it.third } / seen.size,
-                    Color(
-                        (rgb shr 16 and 255) / 255f * light, (rgb shr 8 and 255) / 255f * light,
-                        (rgb and 255) / 255f * light
-                    ),
-                    number
-                )
-            }
-            face(ring.map { Triple(it.xMm, it.yMm, z1) }, 1f)
-            ring.indices.forEach { i ->
-                val a = ring[i]
-                val b = ring[(i + 1) % ring.size]
-                face(
-                    listOf(
-                        Triple(a.xMm, a.yMm, z0), Triple(b.xMm, b.yMm, z0),
-                        Triple(b.xMm, b.yMm, z1), Triple(a.xMm, a.yMm, z1)
-                    ),
-                    if (i % 2 == 0) 0.82f else 0.68f
-                )
+    }
+}
+
+/** Dibuja el objeto en una imagen de [wide] × [high] puntos con profundidad por punto. */
+private fun picture(
+    draft: BimObjectDefinition, selected: Int, turn: Double, tilt: Double, wide: Int, high: Int, accent: Int
+): ImageBitmap {
+    val w = draft.widthMm
+    val d = draft.depthMm
+    val h = draft.heightMm
+    val scale = minOf(wide, high) / (maxOf(w, d, h).coerceAtLeast(1.0) * 1.35)
+    /** Posición en la imagen y lo lejos que queda. */
+    fun view(p: BimPoint3): DoubleArray {
+        // El frente (y = fondo) mira al observador cuando no se ha girado.
+        val px = p.xMm - w / 2.0
+        val py = d / 2.0 - p.yMm
+        val rx = px * cos(turn) - py * sin(turn)
+        val ry = px * sin(turn) + py * cos(turn)
+        val pz = p.zMm - h / 2.0
+        return doubleArrayOf(
+            wide / 2.0 + rx * scale, high / 2.0 - (pz * cos(tilt) + ry * sin(tilt)) * scale,
+            ry * cos(tilt) - pz * sin(tilt)
+        )
+    }
+    val pixels = IntArray(wide * high)
+    val depth = DoubleArray(wide * high) { Double.MAX_VALUE }
+    val solids = BimObjects.localSolids(draft, w, d, h)
+    solids.forEach { solid ->
+        solid.triangles.chunked(3).forEach triangle@{ (a, b, c) ->
+            val p = view(a)
+            val q = view(b)
+            val r = view(c)
+            // Más claro arriba; los lados cambian según su orientación.
+            val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
+            val ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
+            val nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+            val length = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-9)
+            val light = if (nz / length > 0.7) 1.0 else 0.62 + 0.24 * abs(nx * 0.8 + ny * 0.6) / length
+            val rgb = solid.finish.rgb
+            val colour = (0xFF shl 24) or (((rgb shr 16 and 255) * light).toInt() shl 16) or
+                (((rgb shr 8 and 255) * light).toInt() shl 8) or ((rgb and 255) * light).toInt()
+            val area = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+            if (abs(area) < 1e-9) return@triangle
+            val left = floor(minOf(p[0], q[0], r[0])).toInt().coerceAtLeast(0)
+            val right = ceil(maxOf(p[0], q[0], r[0])).toInt().coerceAtMost(wide - 1)
+            val top = floor(minOf(p[1], q[1], r[1])).toInt().coerceAtLeast(0)
+            val bottom = ceil(maxOf(p[1], q[1], r[1])).toInt().coerceAtMost(high - 1)
+            for (y in top..bottom) for (x in left..right) {
+                val u = ((q[0] - x) * (r[1] - y) - (q[1] - y) * (r[0] - x)) / area
+                val v = ((r[0] - x) * (p[1] - y) - (r[1] - y) * (p[0] - x)) / area
+                val t = 1.0 - u - v
+                if (u < -1e-6 || v < -1e-6 || t < -1e-6) continue
+                val z = u * p[2] + v * q[2] + t * r[2]
+                val at = y * wide + x
+                if (z < depth[at]) {
+                    depth[at] = z
+                    pixels[at] = colour
+                }
             }
         }
-        faces.sortedByDescending { it.depth }.forEach { face ->
-            val path = Path().apply {
-                moveTo(face.points[0].x, face.points[0].y)
-                face.points.drop(1).forEach { lineTo(it.x, it.y) }
-                close()
+    }
+    // Las aristas, las de la pieza elegida al final y en color, solo donde no las tapa nada.
+    val near = maxOf(w, d, h) * 0.012
+    solids.sortedBy { it.index == selected }.forEach { solid ->
+        val colour = if (solid.index == selected) accent else 0xFF555555.toInt()
+        solid.edges.chunked(2).forEach { (a, b) ->
+            val p = view(a)
+            val q = view(b)
+            val steps = ceil(maxOf(abs(q[0] - p[0]), abs(q[1] - p[1]))).toInt().coerceAtLeast(1)
+            for (step in 0..steps) {
+                val k = step.toDouble() / steps
+                val x = (p[0] + (q[0] - p[0]) * k).roundToInt()
+                val y = (p[1] + (q[1] - p[1]) * k).roundToInt()
+                if (x !in 0 until wide || y !in 0 until high) continue
+                val at = y * wide + x
+                if (p[2] + (q[2] - p[2]) * k <= depth[at] + near) pixels[at] = colour
             }
-            drawPath(path, face.color)
-            drawPath(
-                path, if (face.part == selected) accent else Color(0x66000000),
-                style = Stroke(if (face.part == selected) 2.5f else 1f)
-            )
+        }
+    }
+    return Bitmap.createBitmap(pixels, wide, high, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** Una medida de una pieza: número fijo o fórmula. */
+@Composable
+private fun SpanField(
+    label: String, value: Double, formula: String?, result: Double, tag: String, names: Map<String, Double>,
+    modifier: Modifier, change: (Double, String?) -> Unit
+) {
+    var writing by remember { mutableStateOf(false) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (formula == null) Millimetres(label, value, tag, Modifier.weight(1f)) { change(it, null) }
+        else OutlinedButton(onClick = { writing = true }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+            Text("$label = $formula (" + formatMillimeters(result) + ")", maxLines = 2)
+        }
+        TextButton(onClick = { writing = true }, modifier = Modifier.testTag("$tag-fx")) { Text("fx") }
+    }
+    if (writing) FormulaDialog(label, formula ?: formatMillimeters(value), names, formula != null,
+        onAccept = { text, number -> writing = false; change(number, text) },
+        onFixed = { writing = false; change(result, null) },
+        onDismiss = { writing = false }
+    )
+}
+
+@Composable
+private fun FormulaDialog(
+    label: String, initial: String, names: Map<String, Double>, isFormula: Boolean,
+    onAccept: (String, Double) -> Unit, onFixed: () -> Unit, onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+    val result = runCatching { BimFormula.evaluate(text, names) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Fórmula de " + label.lowercase()) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(
+                    text, { text = it }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("object-formula")
+                )
+                ChipRow {
+                    (names.keys.toList() + listOf("+", "-", "*", "/", "(", ")")).forEach { word ->
+                        TextButton(onClick = { text += if (word.length == 1 && word in "+-*/()") " $word " else word }) {
+                            Text(word)
+                        }
+                    }
+                }
+                Text(
+                    result.fold({ "Da " + formatMillimeters(it) + " mm" }, { it.message.orEmpty() }),
+                    color = if (result.isSuccess) Color.Unspecified else MaterialTheme.colorScheme.error
+                )
+                if (isFormula) TextButton(onClick = onFixed) { Text("Volver a un número fijo") }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { result.getOrNull()?.let { onAccept(text.trim(), it) } }, enabled = result.isSuccess,
+                modifier = Modifier.testTag("object-formula-accept")
+            ) { Text("Aceptar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
+
+/**
+ * Contorno libre: se arrastran los puntos; tocando el signo + entre dos se añade otro. El
+ * punto elegido puede ser recto o curvo.
+ */
+@Composable
+private fun ProfilePad(points: List<BimProfilePoint>, change: (List<BimProfilePoint>) -> Unit) {
+    var chosen by remember { mutableIntStateOf(0) }
+    val index = chosen.coerceIn(0, points.lastIndex)
+    val latest by rememberUpdatedState(points)
+    val apply by rememberUpdatedState(change)
+    // Mientras se arrastra se dibuja esto; se guarda al soltar.
+    var moving by remember { mutableStateOf<List<BimProfilePoint>?>(null) }
+    val shown = moving ?: points
+    val line = MaterialTheme.colorScheme.primary
+    val soft = MaterialTheme.colorScheme.outline
+    val margin = 0.08f
+    Canvas(
+        Modifier.fillMaxWidth().height(260.dp).testTag("object-profile").pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val current = latest
+                val pad = size.width * margin
+                val high = size.height * margin
+                fun screen(u: Double, v: Double) =
+                    Offset(pad + u.toFloat() * (size.width - 2 * pad), size.height - high - v.toFloat() * (size.height - 2 * high))
+                val reach = 28.dp.toPx()
+                var grabbed = current.indices.minByOrNull { (screen(current[it].u, current[it].v) - down.position).getDistance() }
+                    ?.takeIf { (screen(current[it].u, current[it].v) - down.position).getDistance() <= reach }
+                var base = current
+                if (grabbed == null && current.size < BimObjects.MAX_POINTS) {
+                    // Un + a medio lado parte ese lado en dos.
+                    val side = current.indices.firstOrNull {
+                        val a = current[it]
+                        val b = current[(it + 1) % current.size]
+                        (screen((a.u + b.u) / 2, (a.v + b.v) / 2) - down.position).getDistance() <= reach
+                    }
+                    if (side != null) {
+                        val a = current[side]
+                        val b = current[(side + 1) % current.size]
+                        base = current.toMutableList().also {
+                            it.add(side + 1, BimProfilePoint((a.u + b.u) / 2, (a.v + b.v) / 2))
+                        }
+                        grabbed = side + 1
+                    }
+                }
+                val point = grabbed ?: return@awaitEachGesture
+                chosen = point
+                down.consume()
+                var result = base
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val finger = event.changes.first()
+                    if (!finger.pressed) break
+                    // A pasos de un cuadro de la rejilla pequeña, para que las líneas queden rectas.
+                    fun snap(value: Float) = (value.coerceIn(0f, 1f) * 40).roundToInt() / 40.0
+                    val u = snap((finger.position.x - pad) / (size.width - 2 * pad))
+                    val v = snap((size.height - high - finger.position.y) / (size.height - 2 * high))
+                    if ((finger.position - down.position).getDistance() > 6.dp.toPx()) {
+                        result = base.mapIndexed { i, it -> if (i == point) it.copy(u = u, v = v) else it }
+                        moving = result
+                    }
+                    finger.consume()
+                }
+                moving = null
+                if (result != latest) apply(result)
+            }
+        }
+    ) {
+        val pad = size.width * margin
+        val high = size.height * margin
+        fun screen(u: Double, v: Double) =
+            Offset(pad + u.toFloat() * (size.width - 2 * pad), size.height - high - v.toFloat() * (size.height - 2 * high))
+        for (i in 0..4) {
+            drawLine(soft.copy(alpha = 0.3f), screen(i / 4.0, 0.0), screen(i / 4.0, 1.0), 1f)
+            drawLine(soft.copy(alpha = 0.3f), screen(0.0, i / 4.0), screen(1.0, i / 4.0), 1f)
+        }
+        val curve = BimObjects.outlinePreview(shown)
+        curve.indices.forEach {
+            val a = curve[it]
+            val b = curve[(it + 1) % curve.size]
+            drawLine(line, screen(a.xMm, a.yMm), screen(b.xMm, b.yMm), 3f)
+        }
+        shown.indices.forEach {
+            val a = shown[it]
+            val b = shown[(it + 1) % shown.size]
+            val mid = screen((a.u + b.u) / 2, (a.v + b.v) / 2)
+            drawLine(soft, mid - Offset(8f, 0f), mid + Offset(8f, 0f), 2f)
+            drawLine(soft, mid - Offset(0f, 8f), mid + Offset(0f, 8f), 2f)
+            val at = screen(a.u, a.v)
+            if (a.smooth) drawCircle(line, 14f, at) else drawRect(line, at - Offset(12f, 12f), Size(24f, 24f))
+            if (it == index) drawCircle(line, 26f, at, style = Stroke(3f))
+        }
+    }
+    ChipRow {
+        val point = shown[index.coerceAtMost(shown.lastIndex)]
+        fun set(new: BimProfilePoint) = change(points.mapIndexed { i, it -> if (i == index) new else it })
+        Chip("Punto recto", !point.smooth, "object-point-corner") { set(point.copy(smooth = false)) }
+        Chip("Punto curvo", point.smooth, "object-point-smooth") { set(point.copy(smooth = true)) }
+        if (points.size > 3) BimCardAction("Quitar punto", "object-point-remove") {
+            change(points.filterIndexed { i, _ -> i != index })
+            chosen = (index - 1).coerceAtLeast(0)
         }
     }
 }
