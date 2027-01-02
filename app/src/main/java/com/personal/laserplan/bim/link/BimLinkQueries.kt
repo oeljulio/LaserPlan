@@ -3,6 +3,7 @@ package com.personal.laserplan.bim.link
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.util.Base64
 import com.personal.laserplan.bim.plan.BimSheetRenderer
 import com.personal.laserplan.geometry.bim.BimBeam
@@ -67,6 +68,7 @@ object BimLinkQueries {
     /** Tope de caracteres de una respuesta de texto, por debajo del límite de Claude. */
     private const val MAX_TEXT = 60_000
     private const val IMAGE_PX = 1600.0
+    private const val TEXT_PROBE = 100f
 
     /** Devuelve el contenido de la respuesta MCP a [tool]. */
     fun answer(project: BimLinkProject, tool: String, args: JSONObject): JSONObject = try {
@@ -270,6 +272,7 @@ object BimLinkQueries {
                     .put("pendientePorCiento", element.slopePercent)
                     .put("espesorMm", mm(element.thicknessMm))
                     .put("petoMm", mm(element.parapetMm))
+                    .put("albardilla", element.parapetFinish != null)
                 is BimStair -> item.put("clase", "escalera")
                     .put("trazado", element.shape.label)
                     .put("anchoMm", mm(element.widthMm))
@@ -342,8 +345,20 @@ object BimLinkQueries {
         }
     }
 
+    /**
+     * La lista [name]. Acepta también el texto «[...]»: un cliente con una descripción
+     * antigua de la herramienta la envía así, y no debe perderse en silencio.
+     */
+    private fun list(args: JSONObject, name: String): JSONArray? {
+        val value = args.opt(name) ?: return null
+        if (value is JSONArray) return value
+        return requireNotNull((value as? String)?.let { runCatching { JSONArray(it) }.getOrNull() }) {
+            "«$name» debe ser una lista."
+        }
+    }
+
     private fun pair(args: JSONObject, name: String): BimPoint2 {
-        val pair = args.optJSONArray(name)
+        val pair = list(args, name)
         require(pair != null && pair.length() == 2) { "«$name» debe ser [x, y] en mm." }
         return BimPoint2(pair.getDouble(0), pair.getDouble(1))
     }
@@ -357,7 +372,7 @@ object BimLinkQueries {
 
     private fun image3d(document: BimDocument, args: JSONObject): JSONObject {
         val full = BimSceneBuilder.build(document)
-        val unwanted = args.optJSONArray("ocultar")?.let { list -> (0 until list.length()).map { list.getString(it) } }
+        val unwanted = list(args, "ocultar")?.let { list -> (0 until list.length()).map { list.getString(it) } }
             .orEmpty()
         val known = listOf(
             "cubierta", "forjados", "muros", "pilares", "vigas", "puertas_ventanas", "cimentacion", "objetos",
@@ -386,7 +401,7 @@ object BimLinkQueries {
             "izquierda" -> 180.0
             else -> throw IllegalArgumentException("«desde3d» debe ser frente, derecha, detras o izquierda.")
         }
-        val focus = args.optJSONArray("centro")?.let {
+        val focus = list(args, "centro")?.let {
             require(it.length() == 3) { "«centro» debe ser [x, y, z] en mm." }
             BimPoint3(it.getDouble(0), it.getDouble(1), it.getDouble(2))
         }
@@ -445,7 +460,16 @@ object BimLinkQueries {
                     BimPoint2(item.center.xMm - item.radiusMm, item.center.yMm - item.radiusMm),
                     BimPoint2(item.center.xMm + item.radiusMm, item.center.yMm + item.radiusMm)
                 )
-                is BimSheetText -> listOf(item.anchor)
+                is BimSheetText -> {
+                    // El texto también ocupa sitio: sin contarlo, los rótulos salen cortados.
+                    val paint = Paint().apply { textSize = TEXT_PROBE }
+                    val width = paint.measureText(item.text) / TEXT_PROBE * item.sizeMm
+                    val left = item.anchor.xMm - if (item.centered) width / 2.0 else 0.0
+                    listOf(
+                        BimPoint2(left, item.anchor.yMm - item.sizeMm),
+                        BimPoint2(left + width, item.anchor.yMm + 0.3 * item.sizeMm)
+                    )
+                }
             }
         }
         if (points.isEmpty()) return null

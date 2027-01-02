@@ -55,13 +55,13 @@ Estructura y cubiertas:
 pilar {nivel, punto, tipo? o anchoMm?, fondoMm?, circular?, giroGrados?, alturaMm?}
 viga {nivel, inicio, fin, tipo? o anchoMm?, cantoMm?}
 forjado {nivel, punto dentro de los muros o contorno [[x,y],...], tipo? o grosorMm?, caraSuperiorMm?}; cambiar_forjado {forjado, tipo?, grosorMm?, caraSuperiorMm?}; borrar_forjado {forjado}
-cubierta {nivel, punto o contorno, forma plana|un_agua|dos_aguas|cuatro_aguas, pendientePorCiento?, direccionGrados?, aleroMm?, petoMm?, tipo?}
+cubierta {nivel, punto o contorno, forma plana|un_agua|dos_aguas|cuatro_aguas, pendientePorCiento?, direccionGrados?, aleroMm?, petoMm?, albardilla?, tipo?}  (con peto lleva albardilla salvo albardilla:false)
 hueco_forjado {nivel, centro, anchoMm, fondoMm, giroGrados?}
 escalera {nivel, punto (arranque), trazado recta|L|U, direccionGrados?, giraIzquierda?, anchoMm?, huellaMm?, usoRestringido?}; con encajar:true, punto es cualquiera dentro del recuadro de muros y se elige sola la posición
 cimentacion {zapataLadoMm?, zapataCantoMm?, riostraAnchoMm?, riostraAltoMm?, soleraMm?, encachadoMm?, limpiezaMm?, caraSuperiorZapataMm?}  (bajo la planta más baja; zapatas bajo los pilares); quitar_cimentacion {}
 objeto {nivel, objeto (nombre de «tipos»), punto (centro), giroGrados?, anchoMm?, fondoMm?, altoMm?, elevacionMm?}
 mover_elemento {elemento, dxMm, dyMm}; girar_elemento {elemento, giroGrados}; borrar_elemento {elemento}
-cambiar_elemento {elemento, y solo las medidas propias de su clase: anchoMm, fondoMm, cantoMm, alturaMm, altoMm, elevacionMm, huellaMm, forma, pendientePorCiento, direccionGrados, aleroMm, petoMm}
+cambiar_elemento {elemento, y solo las medidas propias de su clase: anchoMm, fondoMm, cantoMm, alturaMm, altoMm, elevacionMm, huellaMm, forma, pendientePorCiento, direccionGrados, aleroMm, petoMm, albardilla}
 No hay órdenes para desagües, barandillas, cerrajería, falsos techos ni alicatados.
 Una «ref» da nombre a lo creado para usarlo en órdenes posteriores del mismo lote.`,
     inputSchema: {
@@ -325,7 +325,7 @@ ${message ? `<p style="color:#b00020">${escape(message)}</p>` : ''}
         return reply({
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'LaserPlan', version: '0.4.0' },
+          serverInfo: { name: 'LaserPlan', version: '0.4.1' },
           instructions: 'Consulta y modela el proyecto BIM abierto en LaserPlan. Medidas en milímetros. Modifica solo lo que el usuario pida y comprueba el resultado con listar o ver.',
         });
       }

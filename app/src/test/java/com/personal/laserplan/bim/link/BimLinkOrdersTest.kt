@@ -155,6 +155,7 @@ class BimLinkOrdersTest {
         assertEquals(2, elements.filterIsInstance<BimColumn>().size)
         assertEquals(1, elements.filterIsInstance<BimBeam>().size)
         assertEquals(1, elements.filterIsInstance<BimRoof>().size)
+        assertTrue("Con peto, albardilla", elements.filterIsInstance<BimRoof>().single().parapetFinish != null)
         assertEquals(1, elements.filterIsInstance<BimStair>().size)
         assertEquals(1, elements.filterIsInstance<BimObject>().size)
         assertEquals(1200.0, done.levels().single().foundation!!.footingSideMm, 0.001)
@@ -198,7 +199,9 @@ class BimLinkOrdersTest {
             order("", "vista" to "seccion", "desde" to p(-1000, 2000), "hasta" to p(6000, 2000)),
             order("", "vista" to "3d"),
             order("", "vista" to "3d", "ocultar" to JSONArray().put("cubierta"), "elevacionGrados" to 90),
-            order("", "vista" to "3d", "centro" to JSONArray().put(0).put(0).put(2400), "radioMm" to 600)
+            order("", "vista" to "3d", "centro" to JSONArray().put(0).put(0).put(2400), "radioMm" to 600),
+            order("", "vista" to "seccion", "desde" to "[-1000, 2000]", "hasta" to "[6000, 2000]"),
+            order("", "vista" to "3d", "ocultar" to "[\"cubierta\"]")
         )
         views.forEach { args ->
             val answer = BimLinkQueries.answer(project, "ver", args)

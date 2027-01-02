@@ -14,6 +14,7 @@ import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimObjectCatalog
 import com.personal.laserplan.geometry.bim.BimObjects
+import com.personal.laserplan.geometry.bim.BimParapetFinish
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimRoofForm
@@ -240,7 +241,10 @@ private fun BimLinkOrders.roof(order: JSONObject) {
         directionDeg = optional(order, "direccionGrados") ?: base.directionDeg,
         overhangMm = optional(order, "aleroMm") ?: 0.0,
         parapetMm = optional(order, "petoMm") ?: 0.0
-    )
+    ).let {
+        // Como al poner el peto con el dedo: lleva albardilla salvo que se pida sin ella.
+        if (it.parapetMm > 0.0 && flag(order, "albardilla", true)) it.copy(parapetFinish = BimParapetFinish()) else it
+    }
     check(roof)
     apply(BimBuildingCommands.put(document, roof))
     record(order, "cubierta", roof.id.value)
@@ -375,7 +379,7 @@ private fun BimLinkOrders.change(order: JSONObject) {
         is BimColumn -> setOf("anchoMm", "fondoMm", "alturaMm")
         is BimBeam -> setOf("anchoMm", "cantoMm")
         is BimStair -> setOf("anchoMm", "huellaMm")
-        is BimRoof -> setOf("forma", "pendientePorCiento", "direccionGrados", "aleroMm", "petoMm")
+        is BimRoof -> setOf("forma", "pendientePorCiento", "direccionGrados", "aleroMm", "petoMm", "albardilla")
         is BimSlabHole -> setOf("anchoMm", "fondoMm")
         is BimObject -> setOf("anchoMm", "fondoMm", "altoMm", "elevacionMm")
         else -> emptySet()
@@ -404,7 +408,14 @@ private fun BimLinkOrders.change(order: JSONObject) {
             form = order.optString("forma").ifEmpty { null }?.let(::roofForm) ?: element.form,
             slopePercent = value("pendientePorCiento", element.slopePercent),
             directionDeg = value("direccionGrados", element.directionDeg),
-            overhangMm = value("aleroMm", element.overhangMm), parapetMm = value("petoMm", element.parapetMm)
+            overhangMm = value("aleroMm", element.overhangMm), parapetMm = value("petoMm", element.parapetMm),
+            parapetFinish = when {
+                order.has("albardilla") -> if (order.optBoolean("albardilla")) {
+                    element.parapetFinish ?: BimParapetFinish()
+                } else null
+                element.parapetMm <= 0.0 && value("petoMm", 0.0) > 0.0 -> element.parapetFinish ?: BimParapetFinish()
+                else -> element.parapetFinish
+            }
         )
         is BimSlabHole -> element.copy(
             widthMm = value("anchoMm", element.widthMm), depthMm = value("fondoMm", element.depthMm),
