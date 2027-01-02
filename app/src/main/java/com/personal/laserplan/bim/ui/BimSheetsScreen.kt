@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -152,6 +153,18 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
             )
         }
     return saved + (areas + automatic).filterNot { it.second.name in names }
+}
+
+/** Grupo con el que la vista sale en «+ Vista», en el mismo orden que el selector de vistas. */
+private fun sheetGroup(view: BimDrawingView): BimViewGroup = when {
+    view.kind.isTable -> BimViewGroup.TABLES
+    view.kind == BimViewKind.ARCHITECTURE -> BimViewGroup.PLANS
+    view.kind == BimViewKind.ROOF || view.kind == BimViewKind.FOUNDATION ||
+        view.kind == BimViewKind.STRUCTURE -> BimViewGroup.STRUCTURE
+    view.kind == BimViewKind.ELEVATION -> BimViewGroup.ELEVATIONS
+    view.kind == BimViewKind.SECTION -> BimViewGroup.SECTIONS
+    view.kind == BimViewKind.SITE -> BimViewGroup.SITE
+    else -> BimViewGroup.OWN
 }
 
 /** Los cuatro alzados que se pueden crear desde la lista. */
@@ -339,8 +352,14 @@ internal fun BimSheetsScreen(
             Box {
                 TextButton(onClick = { adding = true }, enabled = !busy) { Text("+ Vista") }
                 DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
-                    addable(state, set).forEach { (label, view) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { add(view) })
+                    addable(state, set).groupBy { sheetGroup(it.second) }.toSortedMap().forEach { (group, views) ->
+                        Text(
+                            group.label, Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        views.forEach { (label, view) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { add(view) })
+                        }
                     }
                 }
             }

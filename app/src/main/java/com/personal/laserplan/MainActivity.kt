@@ -72,8 +72,8 @@ class MainActivity : ComponentActivity() {
                         // key() descarta todo el estado de pantalla al cambiar de proyecto.
                         key(projects.current.id) {
                             CompositionLocalProvider(LocalBimLibrary provides projects.library) {
-                                BimEditorRoute(projects.editor, projects.current.name) { levelName, levels ->
-                                    BimProjectBar(projects, { home = true }, levelName, levels)
+                                BimEditorRoute(projects.editor, projects.current.name) { levelName, views ->
+                                    BimProjectBar(projects, { home = true }, levelName, views)
                                 }
                             }
                         }

@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimLevelId
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.FilledTonalButton
 import com.personal.laserplan.geometry.bim.BimViewRanges
 import com.personal.laserplan.geometry.bim.BimRangeKind
@@ -151,9 +153,13 @@ internal const val TRIMMED_WALL_WARNING =
     "El muro llega al forjado o la cubierta. Para una planta más alta, cambia la cota de la planta."
 private const val LAYERS_FAILED = "No se han podido dibujar las capas: los muros se ven macizos."
 
-/** Barra del proyecto: recibe el nombre de la planta activa y las opciones de planta de su menú. */
-typealias BimProjectBarSlot =
-    @Composable (levelName: String?, levels: @Composable (close: () -> Unit) -> Unit) -> Unit
+/**
+ * Barra del proyecto: recibe el nombre de lo que se ve y el selector de vistas, que se muestra
+ * al tocarlo. El selector recibe cómo cerrarse y cómo abrir las opciones del proyecto.
+ */
+typealias BimProjectBarSlot = @Composable (
+    levelName: String?, views: @Composable (close: () -> Unit, options: () -> Unit) -> Unit
+) -> Unit
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 
@@ -242,6 +248,16 @@ fun BimEditorScreen(
         viewModel.closeSpatialView()
         view3d = true
     }
+    /** Pasa a una planta de trabajo desde cualquier vista. */
+    val choosePlant: (BimPlanCut, BimLevelId?) -> Unit = { which, level ->
+        viewModel.closeView()
+        viewModel.closeSpatialView()
+        view3d = false
+        chooseCut(which)
+        level?.let(viewModel::goToLevel)
+    }
+    var pickingView by remember { mutableStateOf(false) }
+    if (pickingView) BimViewsDialog(viewModel, planCut, choosePlant, general3d, null) { pickingView = false }
     var split by rememberSaveable { mutableStateOf(false) }
     // Rango «Desde, Corte, Hasta» de la planta que se ve.
     val rangeTarget = state.rangeTarget(
@@ -382,10 +398,14 @@ fun BimEditorScreen(
             Box(Modifier.weight(1f)) {
                 if (openView == null) projectBar(
                     if (planCut == BimPlanCut.LEVEL) state.document.level(state.activeLevelId)?.name else planCut.title
-                ) { close ->
-                    BimLevelMenu(state, viewModel, close, planCut, chooseCut)
+                ) { close, options ->
+                    BimViewsDialog(viewModel, planCut, choosePlant, general3d, options, close)
                 }
-                else Text("Vista: ${openView.name}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                else Text(
+                    "Vista: ${openView.name} ▾",
+                    Modifier.testTag("view-current").clickable { pickingView = true }.padding(vertical = 12.dp),
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1
+                )
             }
             if (openView == null) IconButton(
                 onClick = {
@@ -1342,8 +1362,7 @@ fun BimEditorScreen(
                     BimToolBar(
                         state, viewModel, aidsOpen, { aidsOpen = it }, onPlan, onSheets,
                         onSchedule = { scheduleOpen = true },
-                        onFit = { fit() },
-                        onGeneral3D = general3d
+                        onFit = { fit() }
                     )
                 }
             }

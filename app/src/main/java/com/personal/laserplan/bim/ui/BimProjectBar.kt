@@ -6,9 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +43,7 @@ fun BimProjectBar(
     projects: BimProjectsViewModel,
     onHome: () -> Unit,
     levelName: String? = null,
-    levels: @Composable (close: () -> Unit) -> Unit = {}
+    views: @Composable (close: () -> Unit, options: () -> Unit) -> Unit = { _, _ -> }
 ) {
     var shown by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -78,14 +75,7 @@ fun BimProjectBar(
                     color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                levels { menu = false }
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Opciones del proyecto") },
-                    onClick = { menu = false; shown = true }
-                )
-            }
+            if (menu) views({ menu = false }) { shown = true }
         }
     }
     if (!shown) return

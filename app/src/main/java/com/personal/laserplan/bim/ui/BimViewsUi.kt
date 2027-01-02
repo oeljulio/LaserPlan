@@ -1,5 +1,16 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimLevelId
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,9 +54,21 @@ import kotlinx.coroutines.withContext
 private fun freeName(name: String, used: Set<String>): String =
     if (name !in used) name else generateSequence(2) { it + 1 }.map { "$name ($it)" }.first { it !in used }
 
-/** Lista de vistas del proyecto: crear, abrir sobre la planta, renombrar, duplicar y borrar. */
+/**
+ * Selector de todas las vistas del proyecto: se abre desde la barra superior. Un toque abre la
+ * vista; mantener pulsado (o «⋮») la renombra, duplica, borra o la pone en una lámina.
+ * [cut] es la planta de trabajo que se ve y [onPlant] la cambia.
+ */
 @Composable
-internal fun BimViewsDialog(viewModel: BimEditorViewModel, onGeneral3D: () -> Unit, onClose: () -> Unit) {
+internal fun BimViewsDialog(
+    viewModel: BimEditorViewModel,
+    cut: BimPlanCut,
+    onPlant: (BimPlanCut, BimLevelId?) -> Unit,
+    onGeneral3D: () -> Unit,
+    /** Opciones del proyecto; nulo si no se ofrecen. */
+    onOptions: (() -> Unit)?,
+    onClose: () -> Unit
+) {
     val state = viewModel.state
     val set = viewModel.sheets
     var chosen by remember { mutableStateOf<String?>(null) }
@@ -109,75 +132,22 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onGeneral3D: () -> Un
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Vistas") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Para trabajar en una planta, elígela arriba.", style = MaterialTheme.typography.bodySmall)
-                Box {
-                    TextButton(onClick = { creating = true }) { Text("Nueva vista") }
-                    DropdownMenu(expanded = creating, onDismissRequest = { creating = false }) {
-                        DropdownMenuItem(text = { Text("Sección…") }, onClick = {
-                            creating = false
-                            drawingSection = true
-                        })
-                        elevationViews(state).forEach { (label, view) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
-                                creating = false
-                                val current = viewModel.sheets
-                                val named = view.copy(
-                                    name = freeName(view.name, current.views.map { it.name }.toSet())
-                                )
-                                viewModel.updateSheets(current.copy(views = current.views + named))
-                                viewing = named.id
-                            })
-                        }
-                        newViews(state, set).forEach { (label, view) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
-                                creating = false
-                                val current = viewModel.sheets
-                                val named = view.copy(
-                                    name = freeName(view.name, current.views.map { it.name }.toSet())
-                                )
-                                viewModel.updateSheets(current.copy(views = current.views + named))
-                                open(named)
-                            })
-                        }
-                    }
-                }
-                note?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
-                BimViewGroup.values().forEach { group ->
-                val members = entries.filter { it.first == group }.map { it.second }
-                if (members.isNotEmpty() || group == BimViewGroup.SPATIAL) {
-                    Text(group.label, style = MaterialTheme.typography.labelLarge)
-                }
-                if (group == BimViewGroup.SPATIAL) {
-                    TextButton(onClick = { onClose(); onGeneral3D() }) { Text("3D general") }
-                }
-                members.forEach { view ->
-                    val saved = set.view(view.id) != null
-                    val automaticView = BimViewCatalog.isAutomatic(view)
-                    val sheets = set.sheets.filter { it.placements.any { p -> p.viewId == view.id } }
-                    TextButton(onClick = {
-                        chosen = view.id.takeIf { chosen != view.id }
-                        renaming = null
-                        placing = false
-                    }) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(view.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                if (view.kind == BimViewKind.SPATIAL) view.kind.label else
-                                (if (view.kind.isTable) view.kind.label else "${view.kind.label} · 1:${view.scale}") +
-                                    " · " + (sheets.joinToString { it.name }.ifEmpty { "sin lámina" }),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                    if (chosen != view.id) return@forEach
+    fun actions(id: String) {
+        chosen = id.takeIf { chosen != id }
+        renaming = null
+        placing = false
+    }
+
+    /** Acciones de la vista elegida con una pulsación larga o con «⋮». */
+    @Composable
+    fun Actions(view: BimDrawingView) {
+        val saved = set.view(view.id) != null
+        val automaticView = BimViewCatalog.isAutomatic(view)
                     Row {
                         if (view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL) {
-                            TextButton(onClick = { open(view) }) { Text("Abrir") }
+                            TextButton(onClick = { open(view) }) {
+                                Text(if (view.kind == BimViewKind.SPATIAL) "Abrir" else "Abrir como plano")
+                            }
                         }
                         if (view.kind.isVertical) {
                             TextButton(onClick = { ensure(view); viewing = view.id }) { Text("Ver") }
@@ -225,7 +195,126 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onGeneral3D: () -> Un
                             enabled = name.isNotBlank()
                         ) { Text("Guardar nombre") }
                     }
+    }
+
+    /** Fila de una vista: [onTap] la abre; mantener pulsado enseña sus acciones. */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    fun Entry(view: BimDrawingView, title: String, tag: String?, onTap: () -> Unit) {
+        val sheets = set.sheets.filter { it.placements.any { p -> p.viewId == view.id } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .then(if (tag != null) Modifier.testTag(tag) else Modifier)
+                    .combinedClickable(onClick = onTap, onLongClick = { actions(view.id) })
+                    .padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (sheets.isNotEmpty()) Text(
+                    sheets.joinToString { it.name }, style = MaterialTheme.typography.labelSmall
+                )
+            }
+            TextButton(
+                onClick = { actions(view.id) },
+                modifier = Modifier.semantics { contentDescription = "Acciones de $title" }
+            ) { Text("⋮") }
+        }
+        if (chosen == view.id) Actions(view)
+    }
+
+    fun plant(which: BimPlanCut, level: BimLevelId?) {
+        onClose()
+        onPlant(which, level)
+    }
+    fun mark(shown: Boolean) = if (shown && state.openView == null) "● " else ""
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Vistas") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                note?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                Text("Plantas", style = MaterialTheme.typography.labelLarge)
+                val levels = state.document.levels().sortedByDescending { it.elevationMm }
+                fun entry(kind: BimViewKind, levelId: String? = null) = entries.map { it.second }.firstOrNull {
+                    BimViewCatalog.isAutomatic(it) && it.kind == kind && (levelId == null || it.levelId == levelId)
                 }
+                entry(BimViewKind.ROOF)?.let {
+                    Entry(it, mark(cut == BimPlanCut.ROOFS) + BimPlanCut.ROOFS.title, "menu-roofs") {
+                        plant(BimPlanCut.ROOFS, null)
+                    }
+                }
+                levels.forEach { level ->
+                    entry(BimViewKind.ARCHITECTURE, level.id.value)?.let {
+                        val here = level.id == state.activeLevelId && cut == BimPlanCut.LEVEL
+                        Entry(it, mark(here) + level.name + " · " + elevationLabel(level.elevationMm), null) {
+                            plant(BimPlanCut.LEVEL, level.id)
+                        }
+                    }
+                }
+                entry(BimViewKind.FOUNDATION)?.let {
+                    Entry(it, mark(cut == BimPlanCut.FOUNDATION) + BimPlanCut.FOUNDATION.title, "menu-foundation") {
+                        plant(BimPlanCut.FOUNDATION, null)
+                    }
+                }
+                levels.forEach { level ->
+                    entry(BimViewKind.STRUCTURE, level.id.value)?.let { Entry(it, it.name, null) { open(it) } }
+                }
+                BimViewGroup.values()
+                    .filter { it != BimViewGroup.PLANS && it != BimViewGroup.STRUCTURE }
+                    .forEach { group ->
+                        val members = entries.filter { it.first == group }.map { it.second }
+                        if (members.isNotEmpty() || group == BimViewGroup.SPATIAL) {
+                            Text(group.label, style = MaterialTheme.typography.labelLarge)
+                        }
+                        if (group == BimViewGroup.SPATIAL) {
+                            TextButton(onClick = { onClose(); onGeneral3D() }) { Text("3D general") }
+                        }
+                        members.forEach { view ->
+                            Entry(view, view.name, null) {
+                                when {
+                                    view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL -> open(view)
+                                    view.kind.isVertical -> { ensure(view); viewing = view.id }
+                                    else -> actions(view.id)
+                                }
+                            }
+                        }
+                    }
+                Box {
+                    TextButton(onClick = { creating = true }) { Text("Nueva vista") }
+                    DropdownMenu(expanded = creating, onDismissRequest = { creating = false }) {
+                        DropdownMenuItem(text = { Text("Sección…") }, onClick = {
+                            creating = false
+                            drawingSection = true
+                        })
+                        elevationViews(state).forEach { (label, view) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                creating = false
+                                val current = viewModel.sheets
+                                val named = view.copy(
+                                    name = freeName(view.name, current.views.map { it.name }.toSet())
+                                )
+                                viewModel.updateSheets(current.copy(views = current.views + named))
+                                viewing = named.id
+                            })
+                        }
+                        newViews(state, set).forEach { (label, view) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                creating = false
+                                val current = viewModel.sheets
+                                val named = view.copy(
+                                    name = freeName(view.name, current.views.map { it.name }.toSet())
+                                )
+                                viewModel.updateSheets(current.copy(views = current.views + named))
+                                open(named)
+                            })
+                        }
+                    }
+                }
+                onOptions?.let { options ->
+                    HorizontalDivider()
+                    TextButton(onClick = { onClose(); options() }) { Text("Opciones del proyecto") }
                 }
             }
         },
