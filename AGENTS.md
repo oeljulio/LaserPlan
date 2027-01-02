@@ -4,8 +4,9 @@ Reglas permanentes. El estado está en `docs/PROJECT_STATUS.md`; el índice, en 
 
 ## Objetivo
 
-Plataforma BIM Android propia, profesional, precisa, paramétrica y 100 % offline, sin cuentas
-ni servidores. Fase actual: arquitectura y estructura; las instalaciones están aplazadas.
+Plataforma BIM Android propia, profesional, precisa, paramétrica. Sin cuentas por ahora.
+La app funciona sin conexión; internet y un servidor propio, gratuito y protegido con clave,
+solo para funciones que lo requieran. Fase actual: arquitectura y estructura; las instalaciones están aplazadas.
 
 ## Trabajo, verificación y GitHub
 
