@@ -18,7 +18,16 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
-## Conexión con Claude, entrega 1 «solo mirar» (en `main` desde el 2027-01-02; sin probar en el móvil)
+## Conexión con Claude, entrega 2 «modelar lo básico» (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
+
+- Órdenes (`modelar`) para niveles, muros, puertas, ventanas, pasos y recintos; consulta nueva `tipos`. Cada lote entra entero o no entra, usa las validaciones de la app y se revierte con un solo «Deshacer». No se borran niveles.
+- «Permitir que Claude modifique», apagado por defecto (añadido sobre el diseño). Antes del primer cambio de cada conexión se guarda una copia del proyecto, «(antes de Claude dd-MM HH:mm)».
+- Se rechaza un lote calculado sobre una revisión antigua; un lote repetido no se aplica dos veces.
+- Falta: órdenes pendientes 24 h (hoy la llamada caduca a los 60 s), `comprobar`, `ver` en 3D y la entrega 3 (estructura, cubiertas, escaleras y objetos).
+- El servidor se publica también desde esta rama (versión 0.2.0).
+- Verificación: `964d9c9`, CI 53266107665 (#748) correcta, firma comprobada; servidor, CI 53265797126.
+
+## Conexión con Claude, entrega 1 «solo mirar» (en `main` desde el 2027-01-02; probada y aceptada por el usuario)
 
 - `server/`: buzón MCP para Cloudflare Workers, sin dependencias en ejecución, con OAuth propio de un solo usuario. Puesta en marcha en `server/README.md`. Publicado el 2027-01-02 en `https://laserplan-buzon.oeljulio.workers.dev`.
 - App: «Conectar con Claude» en el inicio, apagada por defecto; aviso fijo con «Parar»; clave cifrada en el almacén de Android. Permisos nuevos: internet, servicio en primer plano y notificaciones.
