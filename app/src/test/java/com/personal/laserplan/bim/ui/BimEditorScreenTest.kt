@@ -669,7 +669,10 @@ class BimEditorScreenTest {
         fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
         composeRule.onNodeWithTag("level-current").performClick()
         composeRule.onNodeWithText("Estructura Nivel 0").performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals("auto-structure-level-0", editor().state.openView?.viewId) }
+        composeRule.runOnIdle {
+            val why = "mensaje=" + editor().state.message + " vistas=" + editor().sheets.views.map { it.id }
+            assertEquals(why, "auto-structure-level-0", editor().state.openView?.viewId)
+        }
         composeRule.onNodeWithTag("view-current").performClick()
         composeRule.onNodeWithText("Alzados").performScrollTo().assertExists()
         composeRule.onNodeWithContentDescription("Acciones de Cimentación").performScrollTo().performClick()
