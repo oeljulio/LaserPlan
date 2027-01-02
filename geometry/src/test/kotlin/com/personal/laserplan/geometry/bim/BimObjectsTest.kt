@@ -1,6 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
