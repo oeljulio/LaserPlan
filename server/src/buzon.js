@@ -78,11 +78,29 @@ Una «ref» da nombre a lo creado para usarlo en órdenes posteriores del mismo 
   },
   {
     name: 'ver',
-    description: 'Imagen de la planta de un nivel, dibujada por la app.',
+    description: `Imagen dibujada por la app. vista: planta (por defecto) y estructura piden «nivel»; cimentacion; cubiertas;
+alzado con «lado»; seccion con «desde» y «hasta» [x, y] (mira a la izquierda de desde→hasta; voltear:true al otro lado);
+3d, con desde3d u azimutGrados, elevacionGrados (90 desde arriba, negativo desde abajo), ocultar y, para ver de cerca un nudo, centro [x,y,z] y radioMm.`,
     inputSchema: {
       type: 'object',
-      properties: { nivel: { type: 'string', description: 'Nombre o id del nivel.' } },
-      required: ['nivel'],
+      properties: {
+        vista: { type: 'string', enum: ['planta', 'estructura', 'cimentacion', 'cubiertas', 'alzado', 'seccion', '3d'] },
+        nivel: { type: 'string', description: 'Nombre o id del nivel.' },
+        lado: { type: 'string', enum: ['frontal', 'derecho', 'posterior', 'izquierdo'] },
+        desde: { type: 'array', items: { type: 'number' } },
+        hasta: { type: 'array', items: { type: 'number' } },
+        voltear: { type: 'boolean' },
+        profundidadMm: { type: 'number' },
+        desde3d: { type: 'string', enum: ['frente', 'derecha', 'detras', 'izquierda'] },
+        azimutGrados: { type: 'number' },
+        elevacionGrados: { type: 'number' },
+        ocultar: {
+          type: 'array',
+          items: { type: 'string', enum: ['cubierta', 'forjados', 'muros', 'pilares', 'vigas', 'puertas_ventanas', 'cimentacion', 'objetos', 'escaleras'] },
+        },
+        centro: { type: 'array', items: { type: 'number' } },
+        radioMm: { type: 'number' },
+      },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
@@ -307,7 +325,7 @@ ${message ? `<p style="color:#b00020">${escape(message)}</p>` : ''}
         return reply({
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'LaserPlan', version: '0.3.0' },
+          serverInfo: { name: 'LaserPlan', version: '0.4.0' },
           instructions: 'Consulta y modela el proyecto BIM abierto en LaserPlan. Medidas en milímetros. Modifica solo lo que el usuario pida y comprueba el resultado con listar o ver.',
         });
       }

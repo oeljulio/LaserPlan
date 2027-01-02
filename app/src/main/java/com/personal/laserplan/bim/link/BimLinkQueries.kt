@@ -9,7 +9,13 @@ import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.geometry.bim.BimElevationBuilder
+import com.personal.laserplan.geometry.bim.BimFoundationIds
 import com.personal.laserplan.geometry.bim.BimLevel
+import com.personal.laserplan.geometry.bim.BimLevelId
+import com.personal.laserplan.geometry.bim.BimMesh
+import com.personal.laserplan.geometry.bim.BimMeshKind
 import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimObjectCatalog
 import com.personal.laserplan.geometry.bim.BimObjectMount
@@ -20,15 +26,19 @@ import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPlanSettings
 import com.personal.laserplan.geometry.bim.BimPlanSheetBuilder
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimRoomReport
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
+import com.personal.laserplan.geometry.bim.BimSceneBuilder
 import com.personal.laserplan.geometry.bim.BimSectionKind
+import com.personal.laserplan.geometry.bim.BimSectionLine
 import com.personal.laserplan.geometry.bim.BimSectionTypeCatalog
 import com.personal.laserplan.geometry.bim.BimSheetArc
+import com.personal.laserplan.geometry.bim.BimSheetComposer
 import com.personal.laserplan.geometry.bim.BimSheetHatch
 import com.personal.laserplan.geometry.bim.BimSheetItem
 import com.personal.laserplan.geometry.bim.BimSheetPath
@@ -36,6 +46,7 @@ import com.personal.laserplan.geometry.bim.BimSheetText
 import com.personal.laserplan.geometry.bim.BimSillHeight
 import com.personal.laserplan.geometry.bim.BimSlabCatalog
 import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.geometry.bim.BimViewKind
 import com.personal.laserplan.geometry.bim.BimWallCatalog
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import java.io.ByteArrayOutputStream
@@ -63,7 +74,7 @@ object BimLinkQueries {
             "estado" -> text(state(project).put("puedeModificar", BimLink.canModify))
             "tipos" -> text(types(project.document))
             "listar" -> text(list(project, level(project.document, args), args.optString("que", "todo")))
-            "ver" -> image(project, level(project.document, args))
+            "ver" -> view(project, args)
             else -> error("LaserPlan no conoce «$tool». Actualiza la app.")
         }
     } catch (failure: Exception) {
@@ -292,6 +303,99 @@ object BimLinkQueries {
     private fun projection(document: BimDocument, level: BimLevel): BimPlanProjection? =
         (BimPlanProjector.project(document, level.id) as? BimProjectionOutcome.Success)?.projection
 
+    /** Planta, plano, alzado, sección o 3D, según «vista». */
+    private fun view(project: BimLinkProject, args: JSONObject): JSONObject {
+        val document = project.document
+        val wanted = args.optString("vista").ifEmpty { "planta" }
+        val lowest = document.levels().minByOrNull { it.elevationMm }!!
+        fun sheet(name: String, kind: BimViewKind, at: BimLevel, turn: Double = 0.0, line: BimSectionLine? = null) =
+            sheetImage(
+                project,
+                BimDrawingView(
+                    "claude", name, kind, at.id.value, rotationDegrees = turn,
+                    hiddenCategories = setOf(BimPrintCategory.TEXTS), section = line
+                )
+            )
+        return when (wanted) {
+            "planta" -> image(project, level(document, args))
+            "estructura" -> level(document, args).let { sheet("Estructura " + it.name, BimViewKind.STRUCTURE, it) }
+            "cimentacion" -> sheet("Cimentación", BimViewKind.FOUNDATION, lowest)
+            "cubiertas" -> sheet("Cubiertas", BimViewKind.ROOF, document.levels().maxByOrNull { it.elevationMm }!!)
+            "alzado" -> {
+                val side = args.optString("lado")
+                val turn = requireNotNull(BimElevationBuilder.SIDES.firstOrNull { it.first == side }?.second) {
+                    "«lado» debe ser frontal, derecho, posterior o izquierdo."
+                }
+                sheet("Alzado $side", BimViewKind.ELEVATION, lowest, turn)
+            }
+            "seccion" -> {
+                val line = BimSectionLine(
+                    pair(args, "desde"), pair(args, "hasta"),
+                    args.optDouble("profundidadMm", 8000.0), args.optBoolean("voltear")
+                )
+                sheet("Sección", BimViewKind.SECTION, lowest, line = line)
+            }
+            "3d" -> image3d(document, args)
+            else -> throw IllegalArgumentException(
+                "«vista» debe ser planta, estructura, cimentacion, cubiertas, alzado, seccion o 3d."
+            )
+        }
+    }
+
+    private fun pair(args: JSONObject, name: String): BimPoint2 {
+        val pair = args.optJSONArray(name)
+        require(pair != null && pair.length() == 2) { "«$name» debe ser [x, y] en mm." }
+        return BimPoint2(pair.getDouble(0), pair.getDouble(1))
+    }
+
+    private fun sheetImage(project: BimLinkProject, view: BimDrawingView): JSONObject {
+        val projected = if (view.kind == BimViewKind.ROOF || view.kind.isVertical) null
+        else projection(project.document, project.document.level(BimLevelId(view.levelId))!!)
+        val content = BimSheetComposer.content(project.document, view, projected, project.cutHeightMm)
+        return drawing(content.items, view.name)
+    }
+
+    private fun image3d(document: BimDocument, args: JSONObject): JSONObject {
+        val full = BimSceneBuilder.build(document)
+        val unwanted = args.optJSONArray("ocultar")?.let { list -> (0 until list.length()).map { list.getString(it) } }
+            .orEmpty()
+        val known = listOf(
+            "cubierta", "forjados", "muros", "pilares", "vigas", "puertas_ventanas", "cimentacion", "objetos",
+            "escaleras"
+        )
+        require(known.containsAll(unwanted)) { "«ocultar» admite: " + known.joinToString() }
+        fun category(mesh: BimMesh): String? = if (BimFoundationIds.parse(mesh.elementId) != null) "cimentacion"
+        else when (mesh.kind) {
+            BimMeshKind.ROOF -> "cubierta"
+            BimMeshKind.SLAB -> "forjados"
+            BimMeshKind.WALL -> "muros"
+            BimMeshKind.COLUMN -> "pilares"
+            BimMeshKind.BEAM -> "vigas"
+            BimMeshKind.DOOR, BimMeshKind.WINDOW -> "puertas_ventanas"
+            BimMeshKind.OBJECT -> "objetos"
+            BimMeshKind.STAIR -> "escaleras"
+            else -> null
+        }
+        val hidden = full.meshes.filter { category(it) in unwanted }.mapTo(HashSet()) { it.elementId }
+        val scene = if (hidden.isEmpty()) full else BimSceneBuilder.build(document, hidden)
+        val from = args.optString("desde3d").ifEmpty { "frente" }
+        val azimuth = if (args.has("azimutGrados")) args.getDouble("azimutGrados") else when (from) {
+            "frente" -> -90.0
+            "derecha" -> 0.0
+            "detras" -> 90.0
+            "izquierda" -> 180.0
+            else -> throw IllegalArgumentException("«desde3d» debe ser frente, derecha, detras o izquierda.")
+        }
+        val focus = args.optJSONArray("centro")?.let {
+            require(it.length() == 3) { "«centro» debe ser [x, y, z] en mm." }
+            BimPoint3(it.getDouble(0), it.getDouble(1), it.getDouble(2))
+        }
+        val picture = BimLinkImage3d.draw(
+            scene, azimuth, args.optDouble("elevacionGrados", 30.0), focus, args.optDouble("radioMm", 800.0)
+        )
+        return png(Bitmap.createBitmap(picture.pixels, picture.width, picture.height, Bitmap.Config.ARGB_8888))
+    }
+
     /** Planta dibujada como en las láminas, sin marco, rótulo ni textos libres del usuario. */
     private fun image(project: BimLinkProject, level: BimLevel): JSONObject {
         val projected = requireNotNull(projection(project.document, level)) { "La planta no se puede proyectar." }
@@ -300,7 +404,12 @@ object BimLinkQueries {
             project.document, projected, settings, project.cutHeightMm, level.name,
             BimPrintView(level.name, settings, setOf(BimPrintCategory.TEXTS))
         ).items
-        val bounds = requireNotNull(bounds(items)) { "La planta «${level.name}» está vacía." }
+        return drawing(items, level.name)
+    }
+
+    /** Pinta líneas de plano, en milímetros de papel, sobre fondo blanco. */
+    private fun drawing(items: List<BimSheetItem>, what: String): JSONObject {
+        val bounds = requireNotNull(bounds(items)) { "«$what» está vacío." }
         val (from, to) = bounds
         val margin = 5.0
         val width = to.xMm - from.xMm + 2 * margin
@@ -313,6 +422,10 @@ object BimLinkQueries {
         canvas.drawColor(Color.WHITE)
         canvas.translate(((margin - from.xMm) * unit).toFloat(), ((margin - from.yMm) * unit).toFloat())
         BimSheetRenderer.drawItems(canvas, items, unit.toFloat(), 1f)
+        return png(bitmap)
+    }
+
+    private fun png(bitmap: Bitmap): JSONObject {
         val png = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)
         bitmap.recycle()

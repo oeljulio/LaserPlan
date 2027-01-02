@@ -7,6 +7,10 @@ import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimCommandProcessor
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimObject
+import com.personal.laserplan.geometry.bim.BimScene
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimMeshKind
+import com.personal.laserplan.geometry.bim.BimMesh
 import com.personal.laserplan.geometry.bim.BimObjectCatalog
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimRoof
@@ -24,11 +28,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
 
 /** Órdenes de Claude: entran enteras o no entran, con copia y un solo «Deshacer». */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @ConscryptMode(ConscryptMode.Mode.OFF)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BimLinkOrdersTest {
     @After
     fun off() = BimLink.allowModify(RuntimeEnvironment.getApplication(), false)
@@ -167,5 +173,56 @@ class BimLinkOrdersTest {
         assertEquals(250.0, done.slabs().single().thicknessMm, 0.001)
         val removed = BimLinkOrders.plan(done, JSONArray().put(order("borrar_forjado", "forjado" to "Forjado 1")))
         assertEquals(0, BimCommandProcessor.execute(done, removed.command).document.slabs().size)
+    }
+
+    @Test
+    fun seVenLosPlanosLosAlzadosLaSeccionYEl3d() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().name
+        val orders = JSONArray()
+        listOf(
+            wall("s", 0, 0, 5000, 0), wall("e", 5000, 0, 5000, 4000), wall("n", 5000, 4000, 0, 4000),
+            wall("o", 0, 4000, 0, 0)
+        ).forEach { orders.put(it.put("nivel", level)) }
+        orders.put(order("pilar", "nivel" to level, "punto" to p(0, 0)))
+        orders.put(order("cimentacion"  , "zapataLadoMm" to 1000, "zapataCantoMm" to 600))
+        orders.put(order("cubierta", "nivel" to level, "punto" to p(2500, 2000), "petoMm" to 500))
+        val done = BimCommandProcessor.execute(empty, BimLinkOrders.plan(empty, orders).command).document
+        val project = BimLinkProject("Casa", done, 1200.0)
+        val views = listOf(
+            JSONObject().put("nivel", level),
+            order("", "vista" to "estructura", "nivel" to level),
+            order("", "vista" to "cimentacion"),
+            order("", "vista" to "cubiertas"),
+            order("", "vista" to "alzado", "lado" to "frontal"),
+            order("", "vista" to "seccion", "desde" to p(-1000, 2000), "hasta" to p(6000, 2000)),
+            order("", "vista" to "3d"),
+            order("", "vista" to "3d", "ocultar" to JSONArray().put("cubierta"), "elevacionGrados" to 90),
+            order("", "vista" to "3d", "centro" to JSONArray().put(0).put(0).put(2400), "radioMm" to 600)
+        )
+        views.forEach { args ->
+            val answer = BimLinkQueries.answer(project, "ver", args)
+            assertTrue(args.toString() + " " + answer.toString().take(300), !answer.has("isError"))
+            assertEquals("image", answer.getJSONArray("content").getJSONObject(0).getString("type"))
+        }
+    }
+
+    @Test
+    fun enEl3dLoDeDelanteTapaLoDeDetras() {
+        fun square(id: String, kind: BimMeshKind, y: Double, half: Double) = BimMesh(
+            id, kind,
+            listOf(-half to -half, half to -half, half to half, -half to -half, half to half, -half to half)
+                .map { (x, z) -> BimPoint3(x, y, z) }
+        )
+        // Mirando de frente, el ojo está en -y: el cuadrado pequeño de delante es la puerta.
+        val scene = BimScene(
+            listOf(square("a", BimMeshKind.DOOR, 0.0, 200.0), square("b", BimMeshKind.WALL, 500.0, 1000.0)),
+            emptyList(), BimPoint3(-1000.0, 0.0, -1000.0), BimPoint3(1000.0, 500.0, 1000.0)
+        )
+        val picture = BimLinkImage3d.draw(scene, -90.0, 0.0)
+        fun at(x: Int, y: Int) = picture.pixels[y * picture.width + x]
+        val centre = at(picture.width / 2, picture.height / 2)
+        val side = at(picture.width / 4, picture.height / 2)
+        assertTrue(centre != side && side != -0x1)
     }
 }
