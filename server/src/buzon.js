@@ -34,6 +34,37 @@ export const TOOLS = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: 'tipos',
+    description: 'Tipos de muro, puerta y ventana disponibles, con sus medidas.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'modelar',
+    description: `Modifica el modelo. El lote entra entero o no entra, y el usuario lo deshace con un solo «Deshacer».
+Antes: «estado» (da revision) y «listar». Medidas en mm; puntos [x, y]; los muros se dibujan por su eje.
+Dos extremos se unen solo si coinciden exactamente (con un nodo o sobre el eje de otro muro).
+Órdenes (campo op):
+crear_nivel {nombre?, cotaMm?, copiarMurosDe?, ref?}; cambiar_nivel {nivel, nombre?, cotaMm?}
+muro {nivel, inicio, fin, tipo?, grosorMm?, alturaMm?, ref?}  (altura 2500 si no se dice)
+cambiar_muro {muro, longitudMm?, grosorMm?, alturaMm?, voltear?}; mover_muro {muro, dxMm, dyMm}; borrar_muro {muro}
+hueco {clase: puerta|ventana|paso, nivel + centro [x,y]  o  muro + desdeInicioMm, tipo?, anchoMm?, altoMm?, alfeizarMm?, abreHacia [x,y]?, bisagraAlFinal?, ref?}  (anchoMm y altoMm son del hueco de obra)
+cambiar_hueco {hueco, desdeInicioMm?, anchoMm?, altoMm?, alfeizarMm?, abreHacia?, bisagraAlFinal?}; borrar_hueco {hueco}
+recinto {nivel, punto, nombre?, ref?}; cambiar_recinto {recinto, nombre}; borrar_recinto {recinto}
+Una «ref» da nombre a lo creado para usarlo en órdenes posteriores del mismo lote.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        revision: { type: 'integer', description: 'Revisión leída con estado o listar.' },
+        lote: { type: 'string', description: 'Identificador nuevo para este lote; repetirlo no lo aplica dos veces.' },
+        ordenes: { type: 'array', items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'] } },
+      },
+      required: ['revision', 'lote', 'ordenes'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
     name: 'ver',
     description: 'Imagen de la planta de un nivel, dibujada por la app.',
     inputSchema: {
@@ -264,8 +295,8 @@ ${message ? `<p style="color:#b00020">${escape(message)}</p>` : ''}
         return reply({
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: {} },
-          serverInfo: { name: 'LaserPlan', version: '0.1.0' },
-          instructions: 'Consulta el proyecto BIM abierto en LaserPlan. Solo lectura. Medidas en milímetros.',
+          serverInfo: { name: 'LaserPlan', version: '0.2.0' },
+          instructions: 'Consulta y modela el proyecto BIM abierto en LaserPlan. Medidas en milímetros. Modifica solo lo que el usuario pida y comprueba el resultado con listar o ver.',
         });
       }
       case 'ping':

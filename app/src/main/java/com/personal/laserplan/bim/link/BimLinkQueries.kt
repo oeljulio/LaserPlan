@@ -11,6 +11,9 @@ import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrainage
 import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimObject
+import com.personal.laserplan.geometry.bim.BimOpeningStyles
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimWallCatalog
 import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPlanSettings
@@ -36,7 +39,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Lo que la app enseña a Claude: el proyecto abierto, sin rótulo ni situación. */
-data class BimLinkProject(val name: String, val document: BimDocument, val cutHeightMm: Double)
+data class BimLinkProject(
+    val name: String,
+    val document: BimDocument,
+    val cutHeightMm: Double,
+    val id: String = ""
+)
 
 /** Respuestas a las consultas de Claude. Solo lee el modelo. Medidas en milímetros. */
 object BimLinkQueries {
@@ -47,7 +55,8 @@ object BimLinkQueries {
     /** Devuelve el contenido de la respuesta MCP a [tool]. */
     fun answer(project: BimLinkProject, tool: String, args: JSONObject): JSONObject = try {
         when (tool) {
-            "estado" -> text(state(project))
+            "estado" -> text(state(project).put("puedeModificar", BimLink.canModify))
+            "tipos" -> text(types(project.document))
             "listar" -> text(list(project, level(project.document, args), args.optString("que", "todo")))
             "ver" -> image(project, level(project.document, args))
             else -> error("LaserPlan no conoce «$tool». Actualiza la app.")
@@ -109,6 +118,31 @@ object BimLinkQueries {
             })
     }
 
+    /** Tipos de muro, puerta y ventana del proyecto y del catálogo. */
+    private fun types(document: BimDocument): JSONObject {
+        fun wall(name: String, thickness: Double, source: String) =
+            JSONObject().put("nombre", name).put("grosorMm", mm(thickness)).put("origen", source)
+        val walls = JSONArray()
+        document.wallTypes().forEach { walls.put(wall(it.name, it.thicknessMm, "proyecto")) }
+        BimWallCatalog.templates.forEach { template ->
+            walls.put(wall(template.name, template.layers.sumOf { it.thicknessMm }, "catálogo"))
+        }
+        val openings = JSONArray()
+        (document.openingStyles().map { it to "proyecto" } + BimOpeningStyles.templates.map { it to "catálogo" })
+            .forEach { (style, source) ->
+                openings.put(
+                    JSONObject()
+                        .put("nombre", style.name)
+                        .put("clase", if (style.category == BimOpeningType.DOOR) "puerta" else "ventana")
+                        .put("anchoDeObraMm", mm(style.holeWidthMm))
+                        .put("altoDeObraMm", mm(style.holeHeightMm))
+                        .put("alfeizarMm", mm(style.sillMm))
+                        .put("origen", source)
+                )
+            }
+        return JSONObject().put("muros", walls).put("puertasYVentanas", openings)
+    }
+
     private fun list(project: BimLinkProject, level: BimLevel, what: String): JSONObject {
         val document = project.document
         val known = listOf("muros", "huecos", "recintos", "forjados", "elementos", "todo")
@@ -142,6 +176,8 @@ object BimLinkQueries {
                     .put("altoMm", mm(opening.heightMm))
                     .put("alfeizarMm", (opening.sillHeightMm as? BimSillHeight.Defined)?.let { mm(it.valueMm) }
                         ?: JSONObject.NULL)
+                    .put("bisagraAlFinal", opening.hingeAtEnd)
+                    .put("abreDerecha", opening.opensRight)
             })
         }
         if (wants("recintos")) {

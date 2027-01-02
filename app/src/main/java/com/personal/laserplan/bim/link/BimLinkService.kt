@@ -38,6 +38,8 @@ class BimLinkService : Service() {
             finish("Faltan la dirección o la clave.")
             return START_NOT_STICKY
         }
+        BimLink.load(this)
+        BimLink.host?.newSession()
         BimLink.active = true
         BimLink.status = "Conectando…"
         worker?.interrupt()
@@ -52,12 +54,12 @@ class BimLinkService : Service() {
             client.ping()
             while (worker === me) {
                 try {
-                    BimLink.status = "Conectado. Claude puede consultar el proyecto abierto."
+                    BimLink.status = if (BimLink.canModify) "Conectado. Claude puede consultar y modificar."
+                    else "Conectado. Claude puede consultar el proyecto abierto."
                     val job = client.next()
                     if (job != null && worker === me) {
-                        val project = BimLink.project
-                        val result = if (project == null) BimLinkQueries.error("No hay un proyecto abierto.")
-                        else BimLinkQueries.answer(project, job.getString("tool"), job.optJSONObject("args") ?: JSONObject())
+                        val result = BimLink.host?.handle(job.getString("tool"), job.optJSONObject("args") ?: JSONObject())
+                            ?: BimLinkQueries.error("Abre LaserPlan y vuelve a intentarlo.")
                         client.reply(job.getString("id"), result)
                     }
                     pause = 2_000L
@@ -90,7 +92,7 @@ class BimLinkService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_claude_link)
             .setContentTitle("Claude conectado")
-            .setContentText("Puede consultar el proyecto abierto.")
+            .setContentText("Conexión encendida con el proyecto abierto.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(icon, "Parar", stop).build())
