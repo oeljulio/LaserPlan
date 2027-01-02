@@ -18,6 +18,12 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
+## Conexión con Claude, vistas para inspeccionar (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
+
+- `ver` admite planta, estructura, cimentación, cubiertas, alzados, sección por dos puntos y 3D. Servidor 0.4.0.
+- El 3D lo dibuja la app por software (`BimLinkImage3d`): paralelo, color por tipo de pieza y aristas; permite elegir ángulo, ocultar grupos y encuadrar un nudo. No es la vista 3D de pantalla, y no muestra terreno ni texturas. Solo se ejecuta cuando Claude pide la imagen, fuera del hilo de pantalla. Consumo no medido en el móvil.
+- Verificación: `57b88a0`, CI 53282082722 (#750) correcta, firma comprobada.
+
 ## Conexión con Claude, entrega 3 «el resto» (rama `bim/claude-modelar`; sin probar en el móvil, sin unir)
 
 - `modelar` añade pilares, vigas, forjados, huecos de forjado, cubiertas, escaleras (libres o encajadas), cimentación y objetos; mover, girar, cambiar medidas y borrar. `tipos` los lista. Servidor 0.3.0.
