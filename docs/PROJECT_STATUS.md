@@ -18,10 +18,14 @@ Actualizado: 2027-01-02. Solo el estado vigente; el historial está en
 - Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
 - Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
-## Conexión con Claude (diseño propuesto, sin aprobar ni programar)
+## Conexión con Claude, entrega 1 «solo mirar» (rama `bim/conexion-claude`, sin unir ni probar en el móvil)
 
-- Internet y un servidor propio, gratuito, opcional y con clave quedan permitidos (2027-01-02); la app sigue funcionando sin conexión.
-- Propuesta: servidor MCP como buzón; la app valida y aplica las órdenes. Detalle y decisiones pendientes en `diseno-conexion-claude.md`, en el proyecto de claude.ai.
+- `server/`: buzón MCP para Cloudflare Workers, sin dependencias en ejecución, con OAuth propio de un solo usuario. Puesta en marcha en `server/README.md`. Sin publicar: faltan los secretos de Cloudflare.
+- App: «Conectar con Claude» en el inicio, apagada por defecto; aviso fijo con «Parar»; clave cifrada en el almacén de Android. Permisos nuevos: internet, servicio en primer plano y notificaciones.
+- Consultas `estado`, `listar` y `ver` (planta, sin rótulo, situación ni textos libres). No hay órdenes que modifiquen.
+- Pendiente de la entrega 2: copia automática al conectar (antes de que Claude pueda modificar). `ver` no dibuja el 3D.
+- Sin verificar: conexión real con claude.ai y comportamiento en segundo plano.
+- Verificación: `0a778d3`, CI 53227579011 (#745) correcta, firma comprobada; servidor, CI 53226955025 (8 pruebas).
 
 ## Etiquetas (en `main`; probadas y aprobadas el 2027-01-01)
 
