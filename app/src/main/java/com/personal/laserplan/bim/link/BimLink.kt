@@ -20,7 +20,6 @@ object BimLink {
     var host: BimLinkHost? = null
 
     /** Si Claude, además de mirar, puede modificar. Apagado hasta que el usuario lo activa. */
-    @Volatile
     var canModify by mutableStateOf(false)
         private set
 

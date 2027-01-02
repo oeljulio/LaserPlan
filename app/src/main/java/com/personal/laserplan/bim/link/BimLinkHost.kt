@@ -2,6 +2,7 @@ package com.personal.laserplan.bim.link
 
 import android.os.Handler
 import android.os.Looper
+import com.personal.laserplan.bim.presentation.applyExternal
 import com.personal.laserplan.bim.project.BimProjectsViewModel
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask

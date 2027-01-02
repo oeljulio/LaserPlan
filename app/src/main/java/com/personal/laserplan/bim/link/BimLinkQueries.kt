@@ -11,9 +11,8 @@ import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrainage
 import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimObject
-import com.personal.laserplan.geometry.bim.BimOpeningStyles
+import com.personal.laserplan.geometry.bim.BimOpeningCatalog
 import com.personal.laserplan.geometry.bim.BimOpeningType
-import com.personal.laserplan.geometry.bim.BimWallCatalog
 import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPlanSettings
@@ -23,7 +22,6 @@ import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimRoof
-import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.bim.BimRoomReport
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimSheetArc
@@ -33,6 +31,8 @@ import com.personal.laserplan.geometry.bim.BimSheetPath
 import com.personal.laserplan.geometry.bim.BimSheetText
 import com.personal.laserplan.geometry.bim.BimSillHeight
 import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.geometry.bim.BimWallCatalog
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import java.io.ByteArrayOutputStream
 import kotlin.math.roundToLong
 import org.json.JSONArray
@@ -128,7 +128,7 @@ object BimLinkQueries {
             walls.put(wall(template.name, template.layers.sumOf { it.thicknessMm }, "catálogo"))
         }
         val openings = JSONArray()
-        (document.openingStyles().map { it to "proyecto" } + BimOpeningStyles.templates.map { it to "catálogo" })
+        (document.openingStyles().map { it to "proyecto" } + BimOpeningCatalog.templates.map { it to "catálogo" })
             .forEach { (style, source) ->
                 openings.put(
                     JSONObject()

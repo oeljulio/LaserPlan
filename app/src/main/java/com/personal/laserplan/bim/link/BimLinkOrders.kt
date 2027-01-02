@@ -3,17 +3,18 @@ package com.personal.laserplan.bim.link
 import com.personal.laserplan.geometry.bim.BimBuildingCommands
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimCommandProcessor
+import com.personal.laserplan.geometry.bim.BimConnectionCandidate
 import com.personal.laserplan.geometry.bim.BimDiagnosticSeverity
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimOpening
+import com.personal.laserplan.geometry.bim.BimOpeningCatalog
 import com.personal.laserplan.geometry.bim.BimOpeningId
 import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 import com.personal.laserplan.geometry.bim.BimOpeningStyle
 import com.personal.laserplan.geometry.bim.BimOpeningStyleCommands
 import com.personal.laserplan.geometry.bim.BimOpeningStyleId
-import com.personal.laserplan.geometry.bim.BimOpeningStyles
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -33,7 +34,6 @@ import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimWallType
 import com.personal.laserplan.geometry.bim.BimWallTypeCommands
 import com.personal.laserplan.geometry.bim.BimWallTypeId
-import com.personal.laserplan.geometry.bim.BimConnectionCandidate
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import kotlin.math.abs
 import org.json.JSONArray
@@ -246,7 +246,7 @@ class BimLinkOrders private constructor(private var document: BimDocument) {
     private fun style(name: String, category: BimOpeningType): BimOpeningStyle {
         document.openingStyles().firstOrNull { it.category == category && it.name.equals(name, ignoreCase = true) }
             ?.let { return it }
-        val template = BimOpeningStyles.templates
+        val template = BimOpeningCatalog.templates
             .firstOrNull { it.category == category && it.name.equals(name, ignoreCase = true) }
             ?: throw IllegalArgumentException("No existe ese tipo: «$name». Consulta «tipos».")
         val added = template.copy(
