@@ -145,58 +145,58 @@ internal fun BimViewsDialog(
     fun Actions(view: BimDrawingView) {
         val saved = set.view(view.id) != null
         val automaticView = BimViewCatalog.isAutomatic(view)
-                    Row {
-                        if (view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL) {
-                            TextButton(onClick = { open(view) }) {
-                                Text(if (view.kind == BimViewKind.SPATIAL) "Abrir" else "Abrir como plano")
-                            }
-                        }
-                        if (view.kind.isVertical) {
-                            TextButton(onClick = { ensure(view); viewing = view.id }) { Text("Ver") }
-                        }
-                        TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
-                        TextButton(onClick = {
-                            ensure(view)
-                            val current = viewModel.sheets
-                            current.duplicated(viewModel.state.document, view.id)?.let { copy ->
-                                val name = freeName(view.name, current.views.map { it.name }.toSet())
-                                viewModel.updateSheets(
-                                    copy.set.withView(copy.set.view(copy.viewId)!!.copy(name = name))
-                                )
-                                viewModel.addViewNotes(copy.notes, "Vista duplicada.")
-                                chosen = copy.viewId
-                            }
-                        }) { Text("Duplicar") }
-                    }
-                    Row {
-                        if (view.kind != BimViewKind.SPATIAL) Box {
-                            TextButton(onClick = { placing = true }) { Text("A lámina") }
-                            DropdownMenu(expanded = placing, onDismissRequest = { placing = false }) {
-                                set.sheets.forEach { sheet ->
-                                    DropdownMenuItem(
-                                        text = { Text(sheet.name) }, onClick = { place(view, sheet.id) }
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("Lámina nueva") }, onClick = { place(view, null) }
-                                )
-                            }
-                        }
-                        if (saved && !automaticView) TextButton(onClick = { deleting = view }) { Text("Borrar") }
-                    }
-                    renaming?.let { name ->
-                        OutlinedTextField(
-                            value = name, onValueChange = { renaming = it }, singleLine = true,
-                            label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth().testTag("view-name")
+        Row {
+            if (view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL) {
+                TextButton(onClick = { open(view) }) {
+                    Text(if (view.kind == BimViewKind.SPATIAL) "Abrir" else "Abrir como plano")
+                }
+            }
+            if (view.kind.isVertical) {
+                TextButton(onClick = { ensure(view); viewing = view.id }) { Text("Ver") }
+            }
+            TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
+            TextButton(onClick = {
+                ensure(view)
+                val current = viewModel.sheets
+                current.duplicated(viewModel.state.document, view.id)?.let { copy ->
+                    val name = freeName(view.name, current.views.map { it.name }.toSet())
+                    viewModel.updateSheets(
+                        copy.set.withView(copy.set.view(copy.viewId)!!.copy(name = name))
+                    )
+                    viewModel.addViewNotes(copy.notes, "Vista duplicada.")
+                    chosen = copy.viewId
+                }
+            }) { Text("Duplicar") }
+        }
+        Row {
+            if (view.kind != BimViewKind.SPATIAL) Box {
+                TextButton(onClick = { placing = true }) { Text("A lámina") }
+                DropdownMenu(expanded = placing, onDismissRequest = { placing = false }) {
+                    set.sheets.forEach { sheet ->
+                        DropdownMenuItem(
+                            text = { Text(sheet.name) }, onClick = { place(view, sheet.id) }
                         )
-                        TextButton(
-                            onClick = {
-                                viewModel.updateSheets(viewModel.sheets.withView(view.copy(name = name.trim())))
-                                renaming = null
-                            },
-                            enabled = name.isNotBlank()
-                        ) { Text("Guardar nombre") }
                     }
+                    DropdownMenuItem(
+                        text = { Text("Lámina nueva") }, onClick = { place(view, null) }
+                    )
+                }
+            }
+            if (saved && !automaticView) TextButton(onClick = { deleting = view }) { Text("Borrar") }
+        }
+        renaming?.let { name ->
+            OutlinedTextField(
+                value = name, onValueChange = { renaming = it }, singleLine = true,
+                label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth().testTag("view-name")
+            )
+            TextButton(
+                onClick = {
+                    viewModel.updateSheets(viewModel.sheets.withView(view.copy(name = name.trim())))
+                    renaming = null
+                },
+                enabled = name.isNotBlank()
+            ) { Text("Guardar nombre") }
+        }
     }
 
     /** Fila de una vista: [onTap] la abre; mantener pulsado enseña sus acciones. */
