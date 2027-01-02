@@ -1338,7 +1338,7 @@ object BimNativeCodec {
         fun named(values: Map<String, Double>) = values.entries.sortedBy { it.key }.map {
             linkedMapOf<String, Any?>("name" to it.key, "valueMm" to it.value)
         }
-        return linkedMapOf(
+        return linkedMapOf<String, Any?>(
             "id" to value.id, "name" to value.name, "category" to value.category.name,
             "mount" to value.mount.name, "widthMm" to value.widthMm, "depthMm" to value.depthMm,
             "heightMm" to value.heightMm, "elevationMm" to value.elevationMm,
