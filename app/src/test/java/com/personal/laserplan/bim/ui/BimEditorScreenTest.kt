@@ -668,7 +668,22 @@ class BimEditorScreenTest {
     fun everyViewIsReachedFromTheTopBarAlsoWithAViewOpen() {
         fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
         composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithText("Estructura Nivel 0").performScrollTo().performClick()
+        val row = composeRule.onNodeWithText("Estructura Nivel 0").performScrollTo()
+        val found = row.fetchSemanticsNode()
+        val where = "fila=" + found.boundsInRoot + " tamaño=" + found.size + " raíz=" + found.root
+        row.performClick()
+        composeRule.runOnIdle {
+            if (editor().state.openView == null) println("DIAG toque sin efecto " + where)
+        }
+        if (editor().state.openView == null) {
+            row.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            composeRule.runOnIdle {
+                throw AssertionError(
+                    "DIAG " + where + " tras acción semántica=" + editor().state.openView?.viewId +
+                        " mensaje=" + editor().state.message
+                )
+            }
+        }
         composeRule.runOnIdle {
             val why = "mensaje=" + editor().state.message + " vistas=" + editor().sheets.views.map { it.id }
             assertEquals(why, "auto-structure-level-0", editor().state.openView?.viewId)
