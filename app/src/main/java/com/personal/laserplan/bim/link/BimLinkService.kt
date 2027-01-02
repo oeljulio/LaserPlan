@@ -64,8 +64,10 @@ class BimLinkService : Service() {
                     }
                 },
                 reached = {
-                    BimLink.status = if (BimLink.canModify) "Conectado. Claude puede consultar y modificar."
-                    else "Conectado. Claude puede consultar el proyecto abierto."
+                    BimLink.status = (
+                        if (BimLink.canModify) "Conectado. Claude puede consultar y modificar."
+                        else "Conectado. Claude puede consultar el proyecto abierto."
+                        ) + if (client.usingBridge) " Por el puente." else ""
                     announce(me, true)
                 },
                 lost = { failure ->

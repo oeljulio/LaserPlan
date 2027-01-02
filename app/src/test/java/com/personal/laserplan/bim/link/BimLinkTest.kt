@@ -39,6 +39,22 @@ class BimLinkTest {
     private fun JSONObject.data() = JSONObject(item().getString("text"))
 
     @Test
+    fun siElBuzonNoRespondeSeUsaElPuenteYLuegoSeVuelve() {
+        var now = 0L
+        val routes = BimLinkRoutes(BimLinkRoutes.MAILBOX) { now }
+        assertEquals(BimLinkRoutes.MAILBOX, routes.next())
+        routes.failed()
+        assertEquals(BimLinkRoutes.BRIDGE, routes.next())
+        assertEquals(BimLinkRoutes.BRIDGE, routes.current())
+        now += 11 * 60_000L
+        assertEquals(BimLinkRoutes.MAILBOX, routes.next())
+        // La clave de otro servidor no pasa por nuestro puente.
+        val other = BimLinkRoutes("https://otro.example") { now }
+        other.failed()
+        assertEquals("https://otro.example", other.next())
+    }
+
+    @Test
     fun unFalloDeRedSeReintentaYUnaClaveRechazadaTermina() {
         var pings = 0
         var polls = 0

@@ -9,22 +9,37 @@ import org.json.JSONObject
 class BimLinkRejected(message: String) : IOException(message)
 
 /** Habla con el buzón: pide una consulta y entrega su respuesta. */
-class BimLinkClient(private val server: String, private val key: String) {
+class BimLinkClient(server: String, private val key: String) {
+    private val routes = BimLinkRoutes(server)
+
+    /** Verdadero si se llega al buzón a través del puente. */
+    val usingBridge: Boolean get() = routes.usingBridge
+
     /** Comprueba dirección y clave. */
     fun ping() {
-        request("GET", "/app/ping", null)
+        routed(routes.next()) { request(it, "GET", "/app/ping", null) }
     }
 
     /** Espera una consulta hasta unos 25 s; `null` si no llegó ninguna. */
-    fun next(): JSONObject? = request("GET", "/app/wait", null)?.let(::JSONObject)
+    fun next(): JSONObject? = routed(routes.next()) { request(it, "GET", "/app/wait", null) }?.let(::JSONObject)
 
     /** Devuelve a Claude la respuesta de la consulta [id]. */
     fun reply(id: String, result: JSONObject) {
-        request("POST", "/app/result", JSONObject(result.toString()).put("id", id).toString())
+        val body = JSONObject(result.toString()).put("id", id).toString()
+        routed(routes.current()) { request(it, "POST", "/app/result", body) }
     }
 
-    private fun request(method: String, path: String, body: String?): String? {
-        val connection = URL(server + path).openConnection() as HttpURLConnection
+    private fun <T> routed(base: String, call: (String) -> T): T = try {
+        call(base)
+    } catch (rejected: BimLinkRejected) {
+        throw rejected
+    } catch (failure: IOException) {
+        routes.failed()
+        throw failure
+    }
+
+    private fun request(base: String, method: String, path: String, body: String?): String? {
+        val connection = URL(base + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
             connection.connectTimeout = 15_000

@@ -525,4 +525,8 @@ cada minuto) y lo dice en el cuadro, la pantalla de inicio y el aviso. Motivo: c
 dirección de Cloudflare del servidor (188.114.96.5) caducaba; coincide con los bloqueos ordenados durante
 los partidos de LaLiga. Si conviene otro alojamiento está en estudio, sin decidir.
 
+Puente (2027-01-02, aprobado): `puente/` en Google Cloud Run, proyecto `laserplan`. La app lo usa solo si el
+buzón no responde y vuelve al directo cada diez minutos. Pendiente: que el usuario ejecute
+`puente/permiso-google.sh`, publicarlo y probarlo durante un bloqueo.
+
 Pendiente: entrega 3 (cotas, niveles y textos, con ampliación del formato y órdenes del MCP).
