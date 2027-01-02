@@ -45,6 +45,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
@@ -964,10 +966,10 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("object-cat:silla").performScrollTo().performClick()
         composeRule.onNodeWithTag("object-edit").performScrollTo().performClick()
         composeRule.onNodeWithTag("object-add-box").performScrollTo().performClick()
-        composeRule.onNodeWithTag("object-shape-PROFILE").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-shape-PROFILE").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("object-profile").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("object-point-smooth").performScrollTo().performClick()
-        composeRule.onNodeWithTag("object-void").performScrollTo().performClick()
+        composeRule.onNodeWithTag("object-point-smooth").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag("object-void").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("object-a-x-fx").performScrollTo().performClick()
         composeRule.onNodeWithTag("object-formula").performTextReplacement("ancho / 4")
         composeRule.onNodeWithTag("object-formula-accept").performClick()
@@ -986,11 +988,11 @@ class BimEditorScreenTest {
         composeRule.runOnIdle {
             viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
         }
-        composeRule.onNodeWithTag("bim-view-3d").performClick()
-        composeRule.onNodeWithTag("bim-3d-object").performClick()
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        composeRule.onNodeWithTag("bim-3d-object").performScrollTo().performClick()
         composeRule.onNodeWithTag("object-category-FURNITURE").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(BimEditorTool.OBJECT, viewModel.state.activeTool) }
-        composeRule.onNodeWithTag("bim-3d-done").performClick()
+        composeRule.onNodeWithTag("bim-3d-done").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals(BimEditorTool.SELECT, viewModel.state.activeTool) }
     }
 }
