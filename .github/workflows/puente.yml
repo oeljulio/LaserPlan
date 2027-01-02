@@ -1,0 +1,59 @@
+name: LaserPlan puente
+
+# Prueba el puente y lo publica en Google Cloud Run. Sin claves: GitHub se identifica ante Google
+# (permiso dado con puente/permiso-google.sh, solo para estas ramas).
+on:
+  push:
+    branches: [main, bim/claude-modelar]
+    paths: ['puente/**', '.github/workflows/puente.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laserplan-puente
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm test
+        working-directory: puente
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGEN: us-central1-docker.pkg.dev/laserplan/puente/puente:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/427296986117/locations/global/workloadIdentityPools/github/providers/laserplan
+          service_account: github-puente@laserplan.iam.gserviceaccount.com
+      - name: Construir y subir la imagen
+        run: |
+          gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+          docker build -t "$IMAGEN" puente
+          docker push "$IMAGEN"
+      - name: Publicar en Cloud Run
+        # Una sola instancia como mucho, para contener el gasto.
+        run: |
+          gcloud run deploy laserplan-puente --project laserplan --region us-central1 \
+            --image "$IMAGEN" --service-account puente-run@laserplan.iam.gserviceaccount.com \
+            --no-invoker-iam-check --min-instances 0 --max-instances 1 --concurrency 10 \
+            --cpu 1 --memory 256Mi --timeout 60 --quiet
+      - name: Comprobar que responde en la dirección que usa la app
+        run: |
+          URL=https://laserplan-puente-427296986117.us-central1.run.app
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/app/ping")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/mcp")" = 404
