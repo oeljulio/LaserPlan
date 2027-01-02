@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.test.performSemanticsAction
 import com.personal.laserplan.bim.presentation.deleteTag
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.bim.presentation.setOpeningType
