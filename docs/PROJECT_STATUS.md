@@ -11,8 +11,12 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 - Editor: piezas (cajas y cilindros verticales) sujetas a un lado, al centro o estiradas; acabados; tipos; vista previa giratoria. Al guardar uno usado se elige cambiar todos o hacer una copia.
 - Dibujo en planta derivado de las piezas (lo tapado no se dibuja; lo que está sobre el corte, a rayas).
 - Las definiciones usadas y las propias se guardan dentro del proyecto. Formato nativo 43, solo si hay objetos.
-- Límites: sin importación todavía; sin vaciados, cilindros tumbados, extrusiones ni fórmulas; un objeto apoyado no sigue al muro si este se mueve; se colocan en planta, no desde el 3D; es una parte reducida de D7 (sin revisiones ni huella de contenido).
-- Verificación: `e9da4f0`, CI 53215656413 (#735) correcta, firma comprobada.
+- Huecos reales (cualquier pieza puede ser «Hueco» y vacía las anteriores), cilindros tumbados a lo ancho o a lo fondo y contornos libres con puntos rectos o curvos, extruidos en planta, de frente o de lado.
+- Fórmulas en posiciones y tamaños de piezas con ancho, fondo, alto y medidas propias (`+ - * / ( ) min max`); las medidas propias se cambian por objeto y por tipo.
+- Un objeto «Contra muro» que toca un muro lo sigue al moverlo, girarlo o engrosarlo, también el muro del rincón. No sigue si estaba separado ni si el muro se borra.
+- Colocación desde la vista 3D («Objeto»), apuntando al suelo del nivel activo.
+- Límites: sin importación todavía; sin superficies de doble curvatura ni revolución; las fórmulas no calculan las medidas generales del objeto; es una parte reducida de D7 (sin revisiones ni huella de contenido).
+- Verificación: `215f8e5`, CI 53225194087 (#743) correcta, firma comprobada.
 
 ## Etiquetas (en `main`; probadas y aprobadas el 2027-01-01)
 
