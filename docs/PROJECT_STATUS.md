@@ -503,5 +503,21 @@ pantalla principal desde el selector o desde una lámina, con título, Deshacer/
 el elemento (`BimElevationBuilder.pick`), lo resalta (`outline`) y abre su ficha; lo oculto se guarda en la
 vista. Sin cambios de formato ni de MCP. Pendiente de prueba en el móvil.
 
-Pendiente: entrega 2 (arrastrar y colocar huecos, alturas de planta) y 3 (cotas, niveles y textos, con
-ampliación del formato y órdenes del MCP).
+Unida a `main` (`270e0a8`) y probada en el móvil por el usuario.
+
+Entrega 2, junto con el MCP (en `bim/claude-modelar`, sin unir): en el alzado o la sección se arrastra una
+puerta o ventana ya elegida (en horizontal por su muro, y en altura si es ventana, en pasos de 10 mm; con
+dos dedos se cancela), se colocan puertas, ventanas y pasos tocando un muro visto de frente y el botón
+Niveles cambia las alturas de planta. El arrastre solo guarda si el hueco cabe. Pendiente de prueba en el móvil.
+
+MCP (misma entrega, servidor 0.5.0 publicado desde la rama): órdenes `desague`, `barandilla`, `cancela`,
+`falso_techo`, `alicatado`, `ejes`, `mover_eje`, `borrar_eje`, `quitar_ejes` y `borrar_nivel`;
+`cambiar_elemento` y `listar` cubren las piezas nuevas; consulta `revisar` con los avisos de obra y los
+recintos sin cerrar. Los desagües se crean con la misma función que al tocar (`BimDrainagePlacement`).
+No hay un «acabado» aparte: son falsos techos, alicatados y las propiedades de cubiertas y objetos.
+
+Fallo abierto: en las pruebas automáticas, Compose no queda en reposo con el cuadro «Niveles» abierto,
+también desde la planta (que no cambió). Prueba `theLevelDialogOpensAndClosesFromThePlan` desactivada;
+causa por hallar.
+
+Pendiente: entrega 3 (cotas, niveles y textos, con ampliación del formato y órdenes del MCP).
