@@ -493,3 +493,15 @@ En `bim/claude-modelar`, `a29c16b`, CI #757 correcta; sin probar en el móvil y 
 - «Vistas» deja de estar en «Planos».
 - Corregido un fallo anterior: abrir o renombrar una vista automática que no estaba en ninguna lámina no hacía nada.
 - Límite: alzados y secciones solo se consultan.
+
+## Alzados y secciones en la pantalla principal (2027-01-02, aprobado)
+
+Aprobadas tres entregas en `bim/claude-modelar`: (1) trabajar en ellos, (2) editar con el dedo y (3) anotar.
+
+Entrega 1 (`761d1cd`, CI #758 correcto, APK Debug con la firma fija): los alzados y secciones se abren en la
+pantalla principal desde el selector o desde una lámina, con título, Deshacer/Rehacer y escala. Un toque elige
+el elemento (`BimElevationBuilder.pick`), lo resalta (`outline`) y abre su ficha; lo oculto se guarda en la
+vista. Sin cambios de formato ni de MCP. Pendiente de prueba en el móvil.
+
+Pendiente: entrega 2 (arrastrar y colocar huecos, alturas de planta) y 3 (cotas, niveles y textos, con
+ampliación del formato y órdenes del MCP).
